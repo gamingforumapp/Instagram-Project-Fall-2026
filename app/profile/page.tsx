@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getFollowStats } from '@/lib/follows/queries'
 import { getUsernameCooldown } from '@/lib/profile/cooldown'
 import {
   getCurrentUserProfile,
   getProfileCommunities,
   getProfilePosts,
 } from '@/lib/profile/queries'
+import { createClient } from '@/lib/supabase/server'
 import ProfileContent from './profile-content'
 
 export const dynamic = 'force-dynamic'
@@ -42,6 +43,10 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
     profile ? getProfileCommunities(profile.id) : [],
   ])
 
+  // Preview mode has no real account to count follows for.
+  const followStats =
+    userId && profile ? await getFollowStats(profile.id, userId) : null
+
   const rawChangedAt =
     (userData?.user?.user_metadata?.username_changed_at as string | undefined) ||
     userData?.user?.created_at
@@ -56,6 +61,7 @@ export default async function ProfilePage({ searchParams }: ProfilePageProps) {
       postsError={postsError}
       communities={communities}
       isSignedIn={Boolean(userId)}
+      followStats={followStats}
       usernameCooldown={usernameCooldown}
     />
   )

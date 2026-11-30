@@ -12,7 +12,7 @@ test.describe('Profile Username Editing & Cooldown', () => {
     await page.goto('/profile?preview=true')
     await page.waitForLoadState('networkidle')
 
-    const editBtn = page.getByRole('button', { name: 'Edit profile' })
+    const editBtn = page.getByRole('button', { name: 'Edit profile' }).first()
     await expect(editBtn).toBeVisible()
     await editBtn.click()
 
