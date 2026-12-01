@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { getFollowStats } from '@/lib/follows/queries'
+import { getUsernameCooldown } from '@/lib/profile/cooldown'
 import {
   FALLBACK_PROFILE_ID,
   getProfileByUsername,
@@ -49,6 +50,16 @@ export default async function ProfileUsernamePage({
       ? await getFollowStats(profile.id, viewerId)
       : null
 
+  let usernameCooldown = { canChange: true, daysRemaining: 0 }
+
+  if (profile.is_own_profile) {
+    const { data: userData } = await supabase.auth.getUser()
+    const rawChangedAt =
+      (userData?.user?.user_metadata?.username_changed_at as string | undefined) ||
+      userData?.user?.created_at
+    usernameCooldown = getUsernameCooldown(rawChangedAt, Boolean(profile.username))
+  }
+
   return (
     <ProfileContent
       profile={profile}
@@ -59,6 +70,7 @@ export default async function ProfileUsernamePage({
       communities={communities}
       isSignedIn={Boolean(viewerId)}
       followStats={followStats}
+      usernameCooldown={usernameCooldown}
     />
   )
 }
