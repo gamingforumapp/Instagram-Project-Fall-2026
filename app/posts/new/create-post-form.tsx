@@ -2,9 +2,12 @@
 
 import Link from 'next/link'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { createClient } from '@/lib/supabase/client'
 import type { Tables } from '@/lib/database.types'
 import { createPost } from '@/lib/posts/actions'
+import {
+  createImageUpload,
+  discardImageUpload,
+} from '@/lib/posts/upload-actions'
 import {
   IMAGE_EXTENSIONS,
   MAX_CONTENT_LENGTH,
@@ -13,15 +16,10 @@ import {
 } from '@/lib/posts/constants'
 
 type CreatePostFormProps = {
-  userId: string
   communities: Pick<Tables<'communities'>, 'id' | 'name'>[]
 }
 
-export default function CreatePostForm({
-  userId,
-  communities,
-}: CreatePostFormProps) {
-  const supabase = createClient()
+export default function CreatePostForm({ communities }: CreatePostFormProps) {
   const fileInput = useRef<HTMLInputElement>(null)
 
   const [communityId, setCommunityId] = useState('')
@@ -78,17 +76,39 @@ export default function CreatePostForm({
     let imagePath: string | null = null
 
     if (image) {
-      const path = `${userId}/${crypto.randomUUID()}.${IMAGE_EXTENSIONS[image.type]}`
-      const { error } = await supabase.storage
-        .from('post-images')
-        .upload(path, image, { contentType: image.type })
-
-      if (error) {
-        setErrorMsg('Your image could not be uploaded. Please try again.')
+      const uploadError = 'Your image could not be uploaded. Please try again.'
+      let upload: Awaited<ReturnType<typeof createImageUpload>>
+      try {
+        upload = await createImageUpload({
+          contentType: image.type,
+          size: image.size,
+        })
+      } catch {
+        upload = { ok: false, error: uploadError }
+      }
+      if (!upload.ok) {
+        setErrorMsg(upload.error)
         setLoading(false)
         return
       }
-      imagePath = path
+
+      let uploaded = false
+      try {
+        const response = await fetch(upload.uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': image.type },
+          body: image,
+        })
+        uploaded = response.ok
+      } catch {
+        uploaded = false
+      }
+      if (!uploaded) {
+        setErrorMsg(uploadError)
+        setLoading(false)
+        return
+      }
+      imagePath = upload.key
     }
 
     let failure: string | null = null
@@ -102,7 +122,7 @@ export default function CreatePostForm({
     if (failure) {
       // Don't leave an unused file behind, since it counts against storage.
       if (imagePath) {
-        await supabase.storage.from('post-images').remove([imagePath])
+        await discardImageUpload(imagePath).catch(() => {})
       }
       setErrorMsg(failure)
       setLoading(false)

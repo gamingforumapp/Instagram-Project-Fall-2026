@@ -164,8 +164,8 @@ function PostItem({ post, signedIn }: { post: CommunityPost; signedIn: boolean }
         </p>
       )}
       {post.imageUrl && (
-        // A user upload in the public post-images bucket. next/image would need
-        // the Supabase host added to next.config.ts.
+        // A user upload in the public R2 media bucket. next/image would need
+        // the media host added to next.config.ts.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={post.imageUrl}
