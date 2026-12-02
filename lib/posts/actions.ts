@@ -2,6 +2,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from '@/lib/posts/constants'
+import { isOwnImageKey } from '@/lib/posts/image-key'
 
 export type CreatePostInput = {
   communityId: string
@@ -42,7 +43,7 @@ export async function createPost(
   if (!input.communityId) {
     return { ok: false, error: 'Please select a community.' }
   }
-  if (input.imagePath && !input.imagePath.startsWith(`${userId}/`)) {
+  if (input.imagePath && !isOwnImageKey(userId, input.imagePath)) {
     return { ok: false, error: 'That image could not be attached.' }
   }
 

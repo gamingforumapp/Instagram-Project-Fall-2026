@@ -229,7 +229,7 @@ Table posts {
   flair_id uuid [note: 'Only for community posts. RLS insert/update check: the flair must belong to the same community_id']
   title varchar(200) [not null]
   content text [not null, default: '']
-  image_path text [note: 'Path in the post-images bucket, e.g. {user_id}/{random}.webp. NULL = no image.']
+  image_path text [note: 'Key in the Cloudflare R2 media bucket, e.g. {user_id}/{uuid}.webp. NULL = no image. Public URL = NEXT_PUBLIC_MEDIA_BASE_URL + key.']
   is_spoiler boolean [not null, default: false, note: 'Blurred until clicked (#10). A post setting, so it works on community and profile posts alike.']
   is_nsfw boolean [not null, default: false, note: 'Blurred until clicked (#10). Can be combined with any flair.']
   upvote_count integer [not null, default: 0, note: 'Changed only by the trigger on post_votes']

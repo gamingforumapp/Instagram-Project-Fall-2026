@@ -49,7 +49,7 @@ export default async function CreatePostPage() {
             </h1>
 
             {communities.length > 0 ? (
-              <CreatePostForm userId={viewer.userId} communities={communities} />
+              <CreatePostForm communities={communities} />
             ) : (
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#292d34] bg-[#101319] p-5">
                 <div>

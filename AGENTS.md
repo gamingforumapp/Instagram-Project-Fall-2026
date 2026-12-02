@@ -7,7 +7,8 @@ A social site for gamers: share posts and clips, review and discover games, and 
 
 ## Stack
 Frontend and server code: Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4
-Database, auth, and file storage: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
+Database and auth: Supabase (`@supabase/supabase-js`, `@supabase/ssr`)
+File storage (post images): Cloudflare R2, through `lib/storage/r2.ts` (`aws4fetch`)
 Hosting: Vercel
 Node.js: 24 LTS
 
@@ -62,7 +63,8 @@ Your training data is likely out of date. Follow these:
 - To check who is logged in on the server, use `supabase.auth.getClaims()`. The user id is `data.claims.sub`. Use `supabase.auth.getUser()` instead for sensitive actions (account settings, deleting data) that must reject a session that was signed out or banned. Never trust `getSession()` in server code. `proxy.ts` only refreshes the session, so check auth in every page, Server Action, and Route Handler that needs it.
 - Treat every redirect destination that comes from the URL (`next`, `redirect`, `returnTo`) as untrusted, in Route Handlers, Server Actions, and client `router.push` alike. Use it only if it is a path on this site: it starts with exactly one `/`, and not `//` or `/\`. Otherwise redirect to a safe default such as `/`.
 - New tables in `public` are not exposed to the API automatically. Each one needs, in the same migration: RLS enabled, `grant`s, and policies. Grant each role only what it needs: `authenticated` gets the operations the app uses, `anon` gets only `select` on data signed-out visitors may see (often nothing), and `service_role` gets what server code using the secret key needs. Write one policy per operation (`for select`, `insert`, `update`, `delete`), and never add `using (true)` just to have a policy. Views also need grants, and must use `with (security_invoker = true)`.
-- Storage (clips, images): `storage.objects` already has RLS on and needs no grants, but nothing can be uploaded until there are policies on `storage.objects` for that `bucket_id`. Uploading needs `insert`. Downloading or creating signed URLs needs `select`. Deleting needs `select` and `delete`. Overwriting needs `select`, `insert`, and `update`. Never alter the `storage` schema with SQL.
+- R2 (post images): the browser uploads to a short-lived link from a Server Action, and URLs are built with `mediaUrl()` from `lib/storage/media-url.ts`. `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET` are read only in `lib/storage/r2.ts`, which starts with `import 'server-only'`. `NEXT_PUBLIC_MEDIA_BASE_URL` is the bucket's public URL and is built into the app, so redeploy after changing it.
+- Supabase Storage (the older `avatars` and `post-images` buckets): `storage.objects` already has RLS on and needs no grants, but nothing can be uploaded until there are policies on `storage.objects` for that `bucket_id`. Uploading needs `insert`. Downloading or creating signed URLs needs `select`. Deleting needs `select` and `delete`. Overwriting needs `select`, `insert`, and `update`. Never alter the `storage` schema with SQL.
 
 ## Things you got wrong before
 Add a short line every time an agent makes a mistake that could happen again.

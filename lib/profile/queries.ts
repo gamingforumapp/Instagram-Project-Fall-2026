@@ -4,6 +4,7 @@ import type { FeedPost } from '@/components/post-card'
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import type { GamerTags, Profile } from '@/types/profile'
+import { mediaUrl } from '@/lib/storage/media-url'
 
 export type ProfilePost = FeedPost & {
   communityName: string | null
@@ -168,8 +169,7 @@ export async function getProfilePosts(
       communityName: communities?.name ?? null,
       commentCount: comments[0]?.count ?? 0,
       imageUrl: image_path
-        ? supabase.storage.from('post-images').getPublicUrl(image_path).data
-            .publicUrl
+        ? mediaUrl(image_path)
         : null,
     })),
     error: false,

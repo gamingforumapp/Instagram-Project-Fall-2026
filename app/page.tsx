@@ -6,6 +6,7 @@ import HomeContent, {
   type HomePost,
   type HomeViewer,
 } from './home-content'
+import { mediaUrl } from '@/lib/storage/media-url'
 
 export const dynamic = 'force-dynamic'
 
@@ -102,8 +103,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       authorUsername: profiles?.username ?? null,
       commentCount: comments[0]?.count ?? 0,
       imageUrl: image_path
-        ? supabase.storage.from('post-images').getPublicUrl(image_path).data
-            .publicUrl
+        ? mediaUrl(image_path)
         : null,
     })
   )

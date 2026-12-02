@@ -1,4 +1,4 @@
-// These match the checks on public.posts and the post-images bucket.
+// These match the checks on public.posts and in createImageUpload.
 export const MAX_TITLE_LENGTH = 200
 export const MAX_CONTENT_LENGTH = 40000
 export const MAX_IMAGE_BYTES = 5242880

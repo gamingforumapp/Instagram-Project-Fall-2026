@@ -2,6 +2,7 @@ import 'server-only'
 
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
+import { mediaUrl } from '@/lib/storage/media-url'
 
 export type CommunityListItem = Pick<
   Tables<'communities'>,
@@ -129,8 +130,7 @@ export async function getCommunityPosts(
     authorUsername: profiles?.username ?? null,
     commentCount: comments[0]?.count ?? 0,
     imageUrl: image_path
-      ? supabase.storage.from('post-images').getPublicUrl(image_path).data
-          .publicUrl
+      ? mediaUrl(image_path)
       : null,
   }))
 

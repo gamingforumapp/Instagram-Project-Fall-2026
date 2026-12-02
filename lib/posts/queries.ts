@@ -3,6 +3,7 @@ import 'server-only'
 import type { FeedPost } from '@/components/post-card'
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
+import { mediaUrl } from '@/lib/storage/media-url'
 
 export type PostDetail = Omit<FeedPost, 'commentCount'> & {
   author: Pick<Tables<'profiles'>, 'username' | 'display_name'> | null
@@ -46,8 +47,7 @@ export async function getPost(
     post: {
       ...post,
       imageUrl: image_path
-        ? supabase.storage.from('post-images').getPublicUrl(image_path).data
-            .publicUrl
+        ? mediaUrl(image_path)
         : null,
     },
   }
