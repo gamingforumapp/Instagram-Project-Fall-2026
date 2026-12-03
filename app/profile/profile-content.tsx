@@ -500,7 +500,7 @@ export default function ProfileContent({
                   <PostCard
                     key={post.id}
                     post={post}
-                    meta={post.communityName ? `in ${post.communityName}` : 'Profile post'}
+                    showAuthor={false}
                     myVote={myVotes[post.id] ?? null}
                     canVote={isSignedIn}
                   />

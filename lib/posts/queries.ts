@@ -1,15 +1,12 @@
 import 'server-only'
 
-import type { FeedPost } from '@/components/post-card'
-import type { Tables } from '@/lib/database.types'
+import type { FeedPost } from '@/lib/posts/feed'
 import { createClient } from '@/lib/supabase/server'
 import { mediaUrl } from '@/lib/storage/media-url'
 
 export type PostDetail = Omit<FeedPost, 'commentCount'> & {
-  /** Null after the author deleted their account. */
+  /** Used to tag the author's own comments. Null for a deleted account. */
   author_id: string | null
-  author: Pick<Tables<'profiles'>, 'username' | 'display_name'> | null
-  community: Pick<Tables<'communities'>, 'id' | 'name'> | null
 }
 
 /**
@@ -30,7 +27,7 @@ export async function getPost(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, downvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name), community:communities!posts_community_id_fkey(id, name)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name, avatar_url), community:communities!posts_community_id_fkey(id, name)'
     )
     .eq('id', id)
     .eq('is_nsfw', false)

@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PostComments } from '@/components/comments/post-comments'
+import { PostByline } from '@/components/posts/post-byline'
 import { PostOwnerActions } from '@/components/posts/post-owner-actions'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
@@ -12,12 +13,6 @@ import { getPost } from '@/lib/posts/queries'
 import { getMyVotes } from '@/lib/votes/queries'
 
 export const dynamic = 'force-dynamic'
-
-// UTC so the server and browser agree, the same as the feeds.
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
 
 interface PostPageProps {
   params: Promise<{ id: string }>
@@ -44,9 +39,6 @@ export default async function PostPage({ params }: PostPageProps) {
 
   const { post } = postResult
   const myVotes = viewer ? await getMyVotes([post.id]) : {}
-  const authorName = post.author?.username
-    ? `@${post.author.username}`
-    : post.author?.display_name || 'Unknown gamer'
 
   return (
     <Shell viewer={viewer}>
@@ -57,51 +49,8 @@ export default async function PostPage({ params }: PostPageProps) {
         ← {post.community ? `Back to ${post.community.name}` : 'Back to Home'}
       </Link>
 
-      <article className="mt-5 rounded-xl border border-[#292d34] bg-[#101319] p-6">
-        {post.community && (
-          <Link
-            href={`/communities/${post.community.id}`}
-            className="rounded bg-[#211b12] px-2 py-1 text-[10px] text-[#e9c980] hover:underline"
-          >
-            ◎ {post.community.name}
-          </Link>
-        )}
-
-        <h1 className="mt-4 break-words text-2xl font-semibold sm:text-3xl">
-          {post.title}
-        </h1>
-        <p className="mt-2 text-xs text-zinc-500">
-          by{' '}
-          {viewer && post.author?.username ? (
-            <Link
-              href={`/profile/${post.author.username}`}
-              className="text-[#e9c980] hover:underline"
-            >
-              {authorName}
-            </Link>
-          ) : (
-            <span className="text-zinc-300">{authorName}</span>
-          )}{' '}
-          · {dateFormat.format(new Date(post.created_at))}
-        </p>
-
-        {post.content && (
-          <p className="mt-6 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-200">
-            {post.content}
-          </p>
-        )}
-        {post.imageUrl && (
-          // A user upload in the public R2 media bucket. next/image would need
-          // the media host added to next.config.ts.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={post.imageUrl}
-            alt={`Image from the post: ${post.title}`}
-            className="mt-6 max-w-full rounded-lg border border-[#292d34]"
-          />
-        )}
-
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
+      <article className="mt-5 flex rounded-xl border border-[#292d34] bg-[#101319]">
+        <div className="flex w-14 shrink-0 justify-center border-r border-[#23262b] py-4">
           <LiveVoteCounts postIds={[post.id]}>
             <VoteButtons
               postId={post.id}
@@ -109,20 +58,57 @@ export default async function PostPage({ params }: PostPageProps) {
               downvoteCount={post.downvote_count}
               myVote={myVotes[post.id] ?? null}
               canVote={Boolean(viewer)}
+              orientation="column"
+              size="lg"
             />
           </LiveVoteCounts>
-          {viewer && viewer.userId === post.author_id && (
-            <PostOwnerActions
-              postId={post.id}
-              afterDeleteHref={post.community ? `/communities/${post.community.id}` : '/'}
+        </div>
+
+        <div className="min-w-0 flex-1 p-5 sm:p-6">
+          <PostByline
+            author={post.author}
+            community={post.community}
+            createdAt={post.created_at}
+            canViewProfiles={Boolean(viewer)}
+          />
+
+          <h1 className="mt-3 break-words text-2xl font-semibold sm:text-3xl">
+            {post.title}
+          </h1>
+
+          {post.content && (
+            <p className="mt-4 whitespace-pre-wrap break-words text-sm leading-relaxed text-zinc-200">
+              {post.content}
+            </p>
+          )}
+          {post.imageUrl && (
+            // A user upload in the public R2 media bucket. next/image would need
+            // the media host added to next.config.ts.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={post.imageUrl}
+              alt={`Image from the post: ${post.title}`}
+              className="mt-5 max-w-full rounded-lg border border-[#292d34]"
             />
+          )}
+          {viewer && viewer.userId === post.author_id && (
+            <div className="mt-5 border-t border-[#23262b] pt-3 text-xs text-zinc-400">
+              <PostOwnerActions
+                postId={post.id}
+                afterDeleteHref={post.community ? `/communities/${post.community.id}` : '/'}
+              />
+            </div>
           )}
         </div>
       </article>
 
       {/* PostComments has its own "Comments" heading. */}
       <section id="comments" className="mt-8">
-        <PostComments postId={post.id} currentUserId={viewer?.userId} />
+        <PostComments
+          postId={post.id}
+          currentUserId={viewer?.userId}
+          postAuthorId={post.author_id}
+        />
       </section>
     </Shell>
   )
