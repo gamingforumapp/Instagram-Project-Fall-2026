@@ -17,7 +17,8 @@ Done when:
   the post's page.
 - Each post in those feeds shows its comment count ("◯ 3 comments"), linking to
   the post's comments. Deleted comments aren't counted. (Added after #28 merged.
-  "Like" stays "Coming soon" until voting from #4 is built.)
+  "Like" stayed "Coming soon" until voting from #4 was built; it's now up and
+  down arrows, see `4-vote-on-posts.md`.)
 - A post id that doesn't exist, or isn't a valid id, shows the 404 page.
 - Signed-out visitors can read the post (the database already allows it).
 

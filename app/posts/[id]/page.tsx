@@ -4,9 +4,12 @@ import { PostComments } from '@/components/comments/post-comments'
 import { PostOwnerActions } from '@/components/posts/post-owner-actions'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
+import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
+import { VoteButtons } from '@/components/votes/vote-buttons'
 import { isUuid } from '@/lib/communities/ids'
 import { getViewer } from '@/lib/communities/queries'
 import { getPost } from '@/lib/posts/queries'
+import { getMyVotes } from '@/lib/votes/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,6 +43,7 @@ export default async function PostPage({ params }: PostPageProps) {
   }
 
   const { post } = postResult
+  const myVotes = viewer ? await getMyVotes([post.id]) : {}
   const authorName = post.author?.username
     ? `@${post.author.username}`
     : post.author?.display_name || 'Unknown gamer'
@@ -97,16 +101,20 @@ export default async function PostPage({ params }: PostPageProps) {
           />
         )}
 
-        <div className="mt-6 flex flex-wrap items-start justify-between gap-3 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-          <p>
-            {post.upvote_count} upvote{post.upvote_count === 1 ? '' : 's'}
-          </p>
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
+          <LiveVoteCounts postIds={[post.id]}>
+            <VoteButtons
+              postId={post.id}
+              upvoteCount={post.upvote_count}
+              downvoteCount={post.downvote_count}
+              myVote={myVotes[post.id] ?? null}
+              canVote={Boolean(viewer)}
+            />
+          </LiveVoteCounts>
           {viewer && viewer.userId === post.author_id && (
             <PostOwnerActions
               postId={post.id}
-              afterDeleteHref={
-                post.community ? `/communities/${post.community.id}` : '/'
-              }
+              afterDeleteHref={post.community ? `/communities/${post.community.id}` : '/'}
             />
           )}
         </div>

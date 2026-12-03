@@ -30,7 +30,7 @@ export async function getPost(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name), community:communities!posts_community_id_fkey(id, name)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name), community:communities!posts_community_id_fkey(id, name)'
     )
     .eq('id', id)
     .eq('is_nsfw', false)

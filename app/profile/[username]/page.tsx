@@ -8,6 +8,7 @@ import {
   getProfilePosts,
 } from '@/lib/profile/queries'
 import { createClient } from '@/lib/supabase/server'
+import { getMyVotes } from '@/lib/votes/queries'
 import ProfileContent from '../profile-content'
 
 export const dynamic = 'force-dynamic'
@@ -60,6 +61,8 @@ export default async function ProfileUsernamePage({
     usernameCooldown = getUsernameCooldown(rawChangedAt, Boolean(profile.username))
   }
 
+  const myVotes = viewerId ? await getMyVotes(posts.map((p) => p.id)) : {}
+
   return (
     <ProfileContent
       profile={profile}
@@ -69,6 +72,7 @@ export default async function ProfileUsernamePage({
       postsError={postsError}
       communities={communities}
       isSignedIn={Boolean(viewerId)}
+      myVotes={myVotes}
       followStats={followStats}
       usernameCooldown={usernameCooldown}
     />

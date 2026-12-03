@@ -20,7 +20,7 @@ export type CommunityDetail = Pick<
 
 export type CommunityPost = Pick<
   Tables<'posts'>,
-  'id' | 'title' | 'content' | 'created_at' | 'upvote_count'
+  'id' | 'title' | 'content' | 'created_at' | 'upvote_count' | 'downvote_count'
 > & {
   authorUsername: string | null
   imageUrl: string | null
@@ -110,7 +110,7 @@ export async function getCommunityPosts(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
     )
     .eq('community_id', communityId)
     // Count only comments that haven't been deleted.

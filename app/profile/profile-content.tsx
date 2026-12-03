@@ -18,6 +18,8 @@ import type {
   Profile,
   UsernameCooldown,
 } from '@/types/profile'
+import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
+import type { MyVotes } from '@/lib/votes/types'
 import FollowButton from './follow-button'
 
 interface ProfileContentProps {
@@ -28,6 +30,8 @@ interface ProfileContentProps {
   postsError: boolean
   communities: ProfileCommunity[]
   isSignedIn: boolean
+  /** The viewer's votes on these posts. */
+  myVotes: MyVotes
   followStats?: FollowStats | null
   usernameCooldown?: UsernameCooldown
 }
@@ -69,6 +73,7 @@ export default function ProfileContent({
   postsError,
   communities,
   isSignedIn,
+  myVotes,
   followStats = null,
   usernameCooldown,
 }: ProfileContentProps) {
@@ -489,30 +494,34 @@ export default function ProfileContent({
               </div>
             )}
 
-            <div className="space-y-3">
-              {posts.map((post) => (
-                <PostCard
-                  key={post.id}
-                  post={post}
-                  meta={post.communityName ? `in ${post.communityName}` : 'Profile post'}
-                />
-              ))}
+            <LiveVoteCounts postIds={posts.map((post) => post.id)}>
+              <div className="space-y-3">
+                {posts.map((post) => (
+                  <PostCard
+                    key={post.id}
+                    post={post}
+                    meta={post.communityName ? `in ${post.communityName}` : 'Profile post'}
+                    myVote={myVotes[post.id] ?? null}
+                    canVote={isSignedIn}
+                  />
+                ))}
 
-              {!postsError && posts.length === 0 && (
-                <div className="rounded-xl border border-[#292d34] p-6 text-sm text-zinc-400">
-                  {isOwner ? (
-                    <>
-                      You haven&apos;t posted yet.{' '}
-                      <Link href="/posts/new" className="text-[#e9c980] hover:underline">
-                        Create your first post
-                      </Link>
-                    </>
-                  ) : (
-                    'No posts yet.'
-                  )}
-                </div>
-              )}
-            </div>
+                {!postsError && posts.length === 0 && (
+                  <div className="rounded-xl border border-[#292d34] p-6 text-sm text-zinc-400">
+                    {isOwner ? (
+                      <>
+                        You haven&apos;t posted yet.{' '}
+                        <Link href="/posts/new" className="text-[#e9c980] hover:underline">
+                          Create your first post
+                        </Link>
+                      </>
+                    ) : (
+                      'No posts yet.'
+                    )}
+                  </div>
+                )}
+              </div>
+            </LiveVoteCounts>
           </section>
 
           <aside className="space-y-4">
