@@ -6,11 +6,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tables } from '@/lib/database.types'
 import { createPost, type CreatePostResult } from '@/lib/posts/actions'
 import {
+  createClipUpload,
   createImageUpload,
+  discardClipUpload,
   discardImageUpload,
 } from '@/lib/posts/upload-actions'
 import {
+  CLIP_EXTENSIONS,
   IMAGE_EXTENSIONS,
+  MAX_CLIP_BYTES,
   MAX_CONTENT_LENGTH,
   MAX_IMAGE_BYTES,
   MAX_TITLE_LENGTH,
@@ -20,32 +24,86 @@ type CreatePostFormProps = {
   communities: Pick<Tables<'communities'>, 'id' | 'name'>[]
 }
 
+type Tab = 'text' | 'images' | 'clip'
+
+type UploadLink =
+  | { ok: true; key: string; uploadUrl: string }
+  | { ok: false; error: string }
+
+// Sends one file straight to storage through a short-lived link from the
+// server. Returns the file's key, or the message to show.
+async function uploadFile(
+  file: File,
+  getLink: (input: { contentType: string; size: number }) => Promise<UploadLink>,
+  failure: string
+): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  let link: UploadLink
+  try {
+    link = await getLink({ contentType: file.type, size: file.size })
+  } catch {
+    link = { ok: false, error: failure }
+  }
+  if (!link.ok) return link
+
+  try {
+    const response = await fetch(link.uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': file.type },
+      body: file,
+    })
+    if (response.ok) return { ok: true, key: link.key }
+  } catch {
+    // Reported below, the same as a refused upload.
+  }
+  return { ok: false, error: failure }
+}
+
 export default function CreatePostForm({ communities }: CreatePostFormProps) {
   const router = useRouter()
-  const fileInput = useRef<HTMLInputElement>(null)
+  const imageInput = useRef<HTMLInputElement>(null)
+  const clipInput = useRef<HTMLInputElement>(null)
 
   const [communityId, setCommunityId] = useState('')
-  const [tab, setTab] = useState<'text' | 'images'>('text')
+  const [tab, setTab] = useState<Tab>('text')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  // A post has an image or a clip, not both, so picking one clears the other.
   const [image, setImage] = useState<File | null>(null)
+  const [clip, setClip] = useState<File | null>(null)
+  const [clipDuration, setClipDuration] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const previewUrl = useMemo(
+  const imagePreviewUrl = useMemo(
     () => (image ? URL.createObjectURL(image) : null),
     [image]
+  )
+  const clipPreviewUrl = useMemo(
+    () => (clip ? URL.createObjectURL(clip) : null),
+    [clip]
   )
 
   useEffect(() => {
     return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl)
+      if (imagePreviewUrl) URL.revokeObjectURL(imagePreviewUrl)
     }
-  }, [previewUrl])
+  }, [imagePreviewUrl])
+
+  useEffect(() => {
+    return () => {
+      if (clipPreviewUrl) URL.revokeObjectURL(clipPreviewUrl)
+    }
+  }, [clipPreviewUrl])
 
   const removeImage = () => {
     setImage(null)
-    if (fileInput.current) fileInput.current.value = ''
+    if (imageInput.current) imageInput.current.value = ''
+  }
+
+  const removeClip = () => {
+    setClip(null)
+    setClipDuration(null)
+    if (clipInput.current) clipInput.current.value = ''
   }
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -65,6 +123,28 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
     }
 
     setImage(file)
+    removeClip()
+  }
+
+  const handleClipChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setErrorMsg(null)
+    if (!Object.hasOwn(CLIP_EXTENSIONS, file.type)) {
+      setErrorMsg('Clips must be MP4 or WebM.')
+      removeClip()
+      return
+    }
+    if (file.size > MAX_CLIP_BYTES) {
+      setErrorMsg('Clips can be up to 50 MB.')
+      removeClip()
+      return
+    }
+
+    setClipDuration(null)
+    setClip(file)
+    removeImage()
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -73,46 +153,45 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
     setLoading(true)
 
     let imagePath: string | null = null
+    let clipKey: string | null = null
 
     if (image) {
-      const uploadError = 'Your image could not be uploaded. Please try again.'
-      let upload: Awaited<ReturnType<typeof createImageUpload>>
-      try {
-        upload = await createImageUpload({
-          contentType: image.type,
-          size: image.size,
-        })
-      } catch {
-        upload = { ok: false, error: uploadError }
-      }
+      const upload = await uploadFile(
+        image,
+        createImageUpload,
+        'Your image could not be uploaded. Please try again.'
+      )
       if (!upload.ok) {
         setErrorMsg(upload.error)
-        setLoading(false)
-        return
-      }
-
-      let uploaded = false
-      try {
-        const response = await fetch(upload.uploadUrl, {
-          method: 'PUT',
-          headers: { 'Content-Type': image.type },
-          body: image,
-        })
-        uploaded = response.ok
-      } catch {
-        uploaded = false
-      }
-      if (!uploaded) {
-        setErrorMsg(uploadError)
         setLoading(false)
         return
       }
       imagePath = upload.key
     }
 
+    if (clip) {
+      const upload = await uploadFile(
+        clip,
+        createClipUpload,
+        'Your clip could not be uploaded. Please try again.'
+      )
+      if (!upload.ok) {
+        setErrorMsg(upload.error)
+        setLoading(false)
+        return
+      }
+      clipKey = upload.key
+    }
+
     let result: CreatePostResult
     try {
-      result = await createPost({ communityId, title, content, imagePath })
+      result = await createPost({
+        communityId,
+        title,
+        content,
+        imagePath,
+        clip: clipKey ? { key: clipKey, durationSeconds: clipDuration } : null,
+      })
     } catch {
       result = {
         ok: false,
@@ -124,6 +203,9 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
       // Don't leave an unused file behind, since it counts against storage.
       if (imagePath) {
         await discardImageUpload(imagePath).catch(() => {})
+      }
+      if (clipKey) {
+        await discardClipUpload(clipKey).catch(() => {})
       }
       setErrorMsg(result.error)
       setLoading(false)
@@ -137,7 +219,7 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
 
   const canSubmit = communityId !== '' && title.trim() !== '' && !loading
 
-  const tabClass = (name: 'text' | 'images') =>
+  const tabClass = (name: Tab) =>
     `-mb-px border-b-2 px-1 pb-2 font-semibold transition-colors ${
       tab === name
         ? 'border-[#e9b74e] text-[#e9b74e]'
@@ -146,6 +228,12 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
 
   const fieldClass =
     'w-full rounded-lg border border-[#282c34] bg-[#11151b] text-sm text-[#f4f1eb] placeholder-zinc-500 outline-none focus:border-[#e9b74e]'
+
+  const fileInputClass =
+    'block w-full text-sm text-zinc-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-[#30343b] file:bg-transparent file:px-3 file:py-2 file:text-sm file:text-[#f4f1eb] hover:file:bg-[#171b22]'
+
+  const removeButtonClass =
+    'rounded-lg border border-[#30343b] px-3 py-2 text-xs hover:bg-[#171b22]'
 
   return (
     <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -192,6 +280,14 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
         >
           Images
         </button>
+        <button
+          type="button"
+          aria-pressed={tab === 'clip'}
+          onClick={() => setTab('clip')}
+          className={tabClass('clip')}
+        >
+          Clip
+        </button>
       </div>
 
       <div className="space-y-4 rounded-xl border border-[#292d34] bg-[#101319] p-4">
@@ -214,7 +310,7 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
           </span>
         </div>
 
-        {tab === 'text' ? (
+        {tab === 'text' && (
           <div>
             <label htmlFor="content" className="sr-only">
               Body text
@@ -233,35 +329,95 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
                 1 image attached: {image.name}
               </p>
             )}
+            {clip && (
+              <p className="mt-2 text-xs text-zinc-400">
+                1 clip attached: {clip.name}
+              </p>
+            )}
           </div>
-        ) : (
+        )}
+
+        {tab === 'images' && (
           <div className="space-y-3">
             <label htmlFor="image" className="block text-sm text-zinc-400">
               Image (optional): PNG, JPEG, WebP, or GIF, up to 5 MB
             </label>
             <input
               id="image"
-              ref={fileInput}
+              ref={imageInput}
               type="file"
               accept={Object.keys(IMAGE_EXTENSIONS).join(',')}
               onChange={handleImageChange}
-              className="block w-full text-sm text-zinc-400 file:mr-3 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-[#30343b] file:bg-transparent file:px-3 file:py-2 file:text-sm file:text-[#f4f1eb] hover:file:bg-[#171b22]"
+              className={fileInputClass}
             />
-            {previewUrl && (
+            {clip && (
+              <p className="text-xs text-zinc-400">
+                Choosing an image removes the clip. A post has one or the
+                other.
+              </p>
+            )}
+            {imagePreviewUrl && (
               <div className="space-y-2">
                 {/* A local preview of the chosen file, so next/image doesn't apply. */}
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={previewUrl}
+                  src={imagePreviewUrl}
                   alt="Preview of the selected image"
                   className="max-h-80 rounded-lg border border-[#292d34]"
                 />
                 <button
                   type="button"
                   onClick={removeImage}
-                  className="rounded-lg border border-[#30343b] px-3 py-2 text-xs hover:bg-[#171b22]"
+                  className={removeButtonClass}
                 >
                   Remove image
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'clip' && (
+          <div className="space-y-3">
+            <label htmlFor="clip" className="block text-sm text-zinc-400">
+              Clip (optional): MP4 or WebM, up to 50 MB
+            </label>
+            <input
+              id="clip"
+              ref={clipInput}
+              type="file"
+              accept={Object.keys(CLIP_EXTENSIONS).join(',')}
+              onChange={handleClipChange}
+              className={fileInputClass}
+            />
+            {image && (
+              <p className="text-xs text-zinc-400">
+                Choosing a clip removes the image. A post has one or the
+                other.
+              </p>
+            )}
+            {clipPreviewUrl && (
+              <div className="space-y-2">
+                {/* A local preview of the chosen file. Its length is saved
+                    with the clip. */}
+                <video
+                  src={clipPreviewUrl}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label="Preview of the selected clip"
+                  onLoadedMetadata={(e) => {
+                    const { duration } = e.currentTarget
+                    setClipDuration(Number.isFinite(duration) ? duration : null)
+                  }}
+                  className="max-h-80 rounded-lg border border-[#292d34] bg-black"
+                />
+                <button
+                  type="button"
+                  onClick={removeClip}
+                  className={removeButtonClass}
+                >
+                  Remove clip
                 </button>
               </div>
             )}
@@ -273,6 +429,11 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
         {communityId === '' && (
           <p className="mr-auto text-xs text-zinc-400">
             ♙ Select a community to post.
+          </p>
+        )}
+        {loading && clip && (
+          <p role="status" className="mr-auto text-xs text-zinc-400">
+            Uploading your clip. This can take a minute.
           </p>
         )}
         <Link

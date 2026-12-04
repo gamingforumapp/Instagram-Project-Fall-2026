@@ -14,6 +14,65 @@ export type Database = {
   }
   public: {
     Tables: {
+      clips: {
+        Row: {
+          created_at: string
+          duration_seconds: number | null
+          game_id: string | null
+          id: string
+          post_id: string
+          size_bytes: number
+          storage_path: string
+          thumbnail_path: string | null
+          uploader_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          duration_seconds?: number | null
+          game_id?: string | null
+          id?: string
+          post_id: string
+          size_bytes: number
+          storage_path: string
+          thumbnail_path?: string | null
+          uploader_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          duration_seconds?: number | null
+          game_id?: string | null
+          id?: string
+          post_id?: string
+          size_bytes?: number
+          storage_path?: string
+          thumbnail_path?: string | null
+          uploader_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "clips_game_id_fkey"
+            columns: ["game_id"]
+            isOneToOne: false
+            referencedRelation: "games"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clips_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: true
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clips_uploader_id_fkey"
+            columns: ["uploader_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           author_id: string | null
@@ -25,6 +84,7 @@ export type Database = {
           post_id: string
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           content: string
@@ -78,6 +138,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by?: string | null
@@ -119,6 +180,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           color?: string | null
           community_id: string
@@ -150,6 +212,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           community_id: string
           joined_at?: string
@@ -185,6 +248,7 @@ export type Database = {
           follower_id: string
           following_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           follower_id: string
@@ -219,6 +283,7 @@ export type Database = {
           platform: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           handle: string
@@ -253,6 +318,7 @@ export type Database = {
           summary: string | null
           synced_at: string
         }
+        ComputedFields: never
         Insert: {
           cover_url?: string | null
           external_id: number
@@ -288,6 +354,7 @@ export type Database = {
           recipient_id: string
           type: string
         }
+        ComputedFields: never
         Insert: {
           actor_id: string
           comment_id?: string | null
@@ -346,6 +413,7 @@ export type Database = {
           user_id: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           post_id: string
@@ -393,6 +461,7 @@ export type Database = {
           updated_at: string | null
           upvote_count: number
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           community_id?: string | null
@@ -404,8 +473,8 @@ export type Database = {
           image_path?: string | null
           is_nsfw?: boolean
           is_spoiler?: boolean
-          score?: number | null
-          search_vector?: unknown
+          score?: never
+          search_vector?: never
           title: string
           updated_at?: string | null
           upvote_count?: number
@@ -421,8 +490,8 @@ export type Database = {
           image_path?: string | null
           is_nsfw?: boolean
           is_spoiler?: boolean
-          score?: number | null
-          search_vector?: unknown
+          score?: never
+          search_vector?: never
           title?: string
           updated_at?: string | null
           upvote_count?: number
@@ -461,6 +530,7 @@ export type Database = {
           region: string | null
           username: string | null
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -492,6 +562,7 @@ export type Database = {
           rank_tier: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           game_id: string

@@ -3,15 +3,25 @@
 import { revalidatePath } from 'next/cache'
 import { isUuid } from '@/lib/communities/ids'
 import { createClient } from '@/lib/supabase/server'
+import { isOwnClipKey } from '@/lib/posts/clip-key'
 import { MAX_CONTENT_LENGTH, MAX_TITLE_LENGTH } from '@/lib/posts/constants'
 import { isOwnImageKey } from '@/lib/posts/image-key'
-import { deleteObject } from '@/lib/storage/r2'
+import { deleteObject, getObjectSize } from '@/lib/storage/r2'
+
+export type CreatePostClip = {
+  /** The key createClipUpload returned, after the file was uploaded to it. */
+  key: string
+  /** Read from the file in the browser. Null when it couldn't be read. */
+  durationSeconds: number | null
+}
 
 export type CreatePostInput = {
   communityId: string
   title: string
   content: string
   imagePath: string | null
+  /** A post has an image or a clip, not both. */
+  clip: CreatePostClip | null
 }
 
 export type UpdatePostInput = {
@@ -75,6 +85,17 @@ export async function createPost(
     return { ok: false, error: 'That image could not be attached.' }
   }
 
+  const clip = input.clip ?? null
+  if (clip && input.imagePath) {
+    return {
+      ok: false,
+      error: 'A post can have an image or a clip, not both.',
+    }
+  }
+  if (clip && (typeof clip.key !== 'string' || !isOwnClipKey(userId, clip.key))) {
+    return { ok: false, error: 'That clip could not be attached.' }
+  }
+
   const { data: membership } = await supabase
     .from('community_members')
     .select('community_id')
@@ -84,6 +105,22 @@ export async function createPost(
 
   if (!membership) {
     return { ok: false, error: 'Join this community before posting in it.' }
+  }
+
+  // The size comes from storage, which also shows the upload finished.
+  let clipSize: number | null = null
+  if (clip) {
+    try {
+      clipSize = await getObjectSize(clip.key)
+    } catch (sizeError) {
+      console.error('[createPost] clip size', sizeError)
+    }
+    if (clipSize === null) {
+      return {
+        ok: false,
+        error: 'Your clip could not be uploaded. Please try again.',
+      }
+    }
   }
 
   // The new post's id is read back, so the form can open the post.
@@ -101,6 +138,34 @@ export async function createPost(
 
   if (error || !data) {
     return { ok: false, error: 'Your post could not be saved. Please try again.' }
+  }
+
+  if (clip && clipSize !== null) {
+    const duration = clip.durationSeconds
+    const { error: clipError } = await supabase.from('clips').insert({
+      post_id: data.id,
+      uploader_id: userId,
+      storage_path: clip.key,
+      size_bytes: clipSize,
+      duration_seconds:
+        typeof duration === 'number' && Number.isFinite(duration) && duration >= 1
+          ? Math.round(duration)
+          : null,
+    })
+
+    if (clipError) {
+      console.error('[createPost] clip', clipError.message)
+      // Don't leave the post up without its clip. The form removes the file.
+      await supabase
+        .from('posts')
+        .delete()
+        .eq('id', data.id)
+        .eq('author_id', userId)
+      return {
+        ok: false,
+        error: 'Your post could not be saved. Please try again.',
+      }
+    }
   }
 
   return { ok: true, postId: data.id }
@@ -161,27 +226,45 @@ export async function deletePost(postId: string): Promise<PostActionResult> {
     return { ok: false, error: 'That post could not be found.' }
   }
 
-  // Matches only the author's own post, as in updatePost.
+  const failed = {
+    ok: false as const,
+    error: 'Your post could not be deleted. Please try again.',
+  }
+
+  // The file keys are read first, because deleting the post also deletes its
+  // clip row. Matches only the author's own post, as in updatePost.
+  const { data: post, error: readError } = await supabase
+    .from('posts')
+    .select('image_path, clip:clips!clips_post_id_fkey(storage_path)')
+    .eq('id', postId)
+    .eq('author_id', userId)
+    .maybeSingle()
+
+  if (readError || !post) return failed
+
   const { data, error } = await supabase
     .from('posts')
     .delete()
     .eq('id', postId)
     .eq('author_id', userId)
-    .select('image_path')
+    .select('id')
     .maybeSingle()
 
-  if (error || !data) {
-    return {
-      ok: false,
-      error: 'Your post could not be deleted. Please try again.',
-    }
+  if (error || !data) return failed
+
+  const fileKeys: string[] = []
+  if (post.image_path && isOwnImageKey(userId, post.image_path)) {
+    fileKeys.push(post.image_path)
+  }
+  if (post.clip && isOwnClipKey(userId, post.clip.storage_path)) {
+    fileKeys.push(post.clip.storage_path)
   }
 
   // The post is gone either way, so a file that couldn't be removed is only
   // logged.
-  if (data.image_path && isOwnImageKey(userId, data.image_path)) {
+  for (const key of fileKeys) {
     try {
-      if (!(await deleteObject(data.image_path))) {
+      if (!(await deleteObject(key))) {
         console.error('[deletePost]', 'R2 delete failed')
       }
     } catch (deleteError) {
