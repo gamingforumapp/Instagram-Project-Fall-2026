@@ -20,6 +20,9 @@ export type CommunityDetail = Pick<
 
 export type CommunityPost = FeedPost
 
+/** How a community's posts are ordered. */
+export type CommunityPostSort = 'new' | 'top'
+
 export type MembershipRole = Tables<'community_members'>['role'] | null
 
 export type Viewer = { userId: string; displayName: string }
@@ -94,11 +97,12 @@ export async function getCommunity(
  * blur from issue #10 exists, the same as on the homepage.
  */
 export async function getCommunityPosts(
-  communityId: string
+  communityId: string,
+  sort: CommunityPostSort = 'new'
 ): Promise<{ ok: true; posts: CommunityPost[] } | { ok: false }> {
   const supabase = await createClient()
 
-  const { data, error } = await supabase
+  const matching = supabase
     .from('posts')
     .select(FEED_POST_SELECT)
     .eq('community_id', communityId)
@@ -106,6 +110,12 @@ export async function getCommunityPosts(
     .is('comments.deleted_at', null)
     .eq('is_nsfw', false)
     .eq('is_spoiler', false)
+
+  // Top orders by score (upvotes minus downvotes), the same as the home feed.
+  // Ties and New go newest first.
+  const { data, error } = await (
+    sort === 'top' ? matching.order('score', { ascending: false }) : matching
+  )
     .order('created_at', { ascending: false })
     .limit(50)
 
