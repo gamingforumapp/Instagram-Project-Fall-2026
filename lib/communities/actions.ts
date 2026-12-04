@@ -16,6 +16,15 @@ export type CreateCommunityInput = {
   description: string
 }
 
+export type UpdateCommunityDescriptionInput = {
+  communityId: string
+  description: string
+}
+
+export type UpdateCommunityDescriptionResult =
+  | { ok: true }
+  | { ok: false; error: string }
+
 export type CreateCommunityResult =
   | { ok: true; communityId: string }
   | { ok: false; error: string }
@@ -168,4 +177,59 @@ export async function createCommunity(
 
   revalidatePath('/communities')
   return { ok: true, communityId: data.id }
+}
+
+/**
+ * Changes a community's description. Only its owner can, and the name stays
+ * as it is.
+ */
+export async function updateCommunityDescription(
+  input: UpdateCommunityDescriptionInput
+): Promise<UpdateCommunityDescriptionResult> {
+  const failed = {
+    ok: false as const,
+    error: 'The description could not be saved. Please try again.',
+  }
+
+  const { supabase, userId } = await getSignedInUserId()
+  if (!userId) {
+    return { ok: false, error: 'Please log in to edit this community.' }
+  }
+
+  if (typeof input?.communityId !== 'string' || !isUuid(input.communityId)) {
+    return { ok: false, error: 'That community could not be found.' }
+  }
+  if (typeof input.description !== 'string') return failed
+
+  const description = input.description.trim()
+  if (description.length > MAX_COMMUNITY_DESCRIPTION_LENGTH) {
+    return {
+      ok: false,
+      error: `Descriptions can be up to ${MAX_COMMUNITY_DESCRIPTION_LENGTH} characters.`,
+    }
+  }
+
+  const { data: membership } = await supabase
+    .from('community_members')
+    .select('role')
+    .eq('community_id', input.communityId)
+    .eq('user_id', userId)
+    .maybeSingle()
+
+  if (membership?.role !== 'owner') {
+    return { ok: false, error: 'Only the owner can edit this community.' }
+  }
+
+  // No row back means nothing was changed.
+  const { data, error } = await supabase
+    .from('communities')
+    .update({ description: description || null })
+    .eq('id', input.communityId)
+    .select('id')
+    .maybeSingle()
+
+  if (error || !data) return failed
+
+  refreshCommunityPages(input.communityId)
+  return { ok: true }
 }

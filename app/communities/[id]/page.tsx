@@ -85,9 +85,17 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
             Sign in to join
           </Link>
         ) : role === 'owner' ? (
-          <span className="rounded-lg border border-[#30343b] px-4 py-2 text-sm text-[#e9c980]">
-            You own this community
-          </span>
+          <div className="flex flex-col items-start gap-2 sm:items-end">
+            <span className="rounded-lg border border-[#30343b] px-4 py-2 text-sm text-[#e9c980]">
+              You own this community
+            </span>
+            <Link
+              href={`/communities/${community.id}/edit`}
+              className="text-xs text-zinc-400 hover:text-white hover:underline"
+            >
+              Edit description
+            </Link>
+          </div>
         ) : (
           <JoinButton communityId={community.id} isMember={role !== null} />
         )}
