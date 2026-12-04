@@ -185,6 +185,12 @@ function CommentItem({
   const displayName = isDeleted
     ? "[deleted]"
     : comment.author?.display_name || comment.author?.username || "Anonymous";
+  // Profiles are for signed-in users and are found by username, so the
+  // commenter only gets a link when both are there.
+  const profileHref =
+    currentUserId && !isDeleted && comment.author?.username
+      ? `/profile/${comment.author.username}`
+      : null;
 
   const handleReplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -232,14 +238,34 @@ function CommentItem({
             >
               ?
             </span>
+          ) : profileHref ? (
+            // The name next to it is the link keyboards and screen readers
+            // use, so this one is for the mouse only.
+            <Link
+              href={profileHref}
+              tabIndex={-1}
+              aria-hidden="true"
+              className="shrink-0"
+            >
+              <Avatar url={comment.author?.avatar_url} name={displayName} />
+            </Link>
           ) : (
             <Avatar url={comment.author?.avatar_url} name={displayName} />
           )}
 
           <div>
-            <span className="text-xs font-semibold text-zinc-200">
-              {displayName}
-            </span>
+            {profileHref ? (
+              <Link
+                href={profileHref}
+                className="text-xs font-semibold text-zinc-200 hover:text-[#e9c980] hover:underline"
+              >
+                {displayName}
+              </Link>
+            ) : (
+              <span className="text-xs font-semibold text-zinc-200">
+                {displayName}
+              </span>
+            )}
             {isOp && (
               <span
                 title="Original poster"
@@ -248,11 +274,21 @@ function CommentItem({
                 OP
               </span>
             )}
-            {comment.author?.username && !isDeleted && (
-              <span className="ml-1.5 text-xs text-zinc-500">
-                @{comment.author.username}
-              </span>
-            )}
+            {comment.author?.username &&
+              !isDeleted &&
+              (profileHref ? (
+                <Link
+                  href={profileHref}
+                  tabIndex={-1}
+                  className="ml-1.5 text-xs text-zinc-500 hover:text-[#e9c980] hover:underline"
+                >
+                  @{comment.author.username}
+                </Link>
+              ) : (
+                <span className="ml-1.5 text-xs text-zinc-500">
+                  @{comment.author.username}
+                </span>
+              ))}
             <span className="ml-2 text-xs text-zinc-500">
               {dateFormat.format(new Date(comment.created_at))}
             </span>
