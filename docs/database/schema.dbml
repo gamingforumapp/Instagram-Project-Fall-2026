@@ -30,7 +30,7 @@ Project Faction {
 
     Left out on purpose (later): comment votes, direct messages, blocks/reports, saved posts,
     community icons/banners, URL slugs for communities, a moderator cap, reposts,
-    Realtime live counts, pg_trgm search indexes, an index on posts (community_id, score),
+    pg_trgm search indexes, an index on posts (community_id, score),
     numeric rank ordering, length caps for review text.
   '''
 }
@@ -258,6 +258,8 @@ Table posts {
     RLS insert check: a community post requires a community_members row for that community.
     Profile page (#7): the user's posts and comments merged and sorted by created_at desc,
     using posts_author_idx and comments (author_id, created_at).
+    Realtime: posts is in the supabase_realtime publication, so browsers get live vote
+    counts (#4). Added by 20261203214244_add_posts_to_realtime.sql.
   '''
 }
 

@@ -149,7 +149,7 @@ export async function getProfilePosts(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, image_path, communities(name), comments!comments_post_id_fkey(count)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, communities(name), comments!comments_post_id_fkey(count)'
     )
     .eq('author_id', profileId)
     // Count only comments that haven't been deleted.

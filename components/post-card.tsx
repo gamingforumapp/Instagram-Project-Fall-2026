@@ -1,10 +1,12 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { VoteButtons } from '@/components/votes/vote-buttons'
 import type { Tables } from '@/lib/database.types'
+import type { VoteValue } from '@/lib/votes/types'
 
 export type FeedPost = Pick<
   Tables<'posts'>,
-  'id' | 'title' | 'content' | 'created_at' | 'upvote_count'
+  'id' | 'title' | 'content' | 'created_at' | 'upvote_count' | 'downvote_count'
 > & {
   imageUrl: string | null
   /** Comments that haven't been deleted. */
@@ -18,29 +20,20 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 })
 
-export function ComingSoonAction({ label }: { label: string }) {
-  return (
-    <button
-      type="button"
-      disabled
-      className="flex cursor-not-allowed items-center gap-2 opacity-70"
-    >
-      {label}
-      <span className="rounded bg-[#211b12] px-1.5 py-0.5 text-[10px] text-[#e9c980]">
-        Coming soon
-      </span>
-    </button>
-  )
-}
-
 export default function PostCard({
   post,
   meta = 'Public post',
   action,
+  myVote = null,
+  canVote = false,
 }: {
   post: FeedPost
   meta?: string
   action?: ReactNode
+  /** The viewer's vote on this post. */
+  myVote?: VoteValue | null
+  /** False for signed-out visitors: the arrows ask them to sign in. */
+  canVote?: boolean
 }) {
   return (
     <article className="rounded-xl border border-[#292d34] bg-[#101319] p-5">
@@ -71,9 +64,18 @@ export default function PostCard({
           className="mt-4 max-h-96 rounded-lg border border-[#292d34]"
         />
       )}
-      <div className="mt-6 flex flex-wrap gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-        <ComingSoonAction label={`♡ Like (${post.upvote_count})`} />
-        <Link href={`/posts/${post.id}#comments`} className="hover:text-white">
+      <div className="mt-6 flex flex-wrap items-start gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
+        <VoteButtons
+          postId={post.id}
+          upvoteCount={post.upvote_count}
+          downvoteCount={post.downvote_count}
+          myVote={myVote}
+          canVote={canVote}
+        />
+        <Link
+          href={`/posts/${post.id}#comments`}
+          className="py-1.5 hover:text-white"
+        >
           ◯ {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
         </Link>
       </div>

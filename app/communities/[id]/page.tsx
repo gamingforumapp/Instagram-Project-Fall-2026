@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { SiteHeader } from '@/components/site-header'
+import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
+import { VoteButtons } from '@/components/votes/vote-buttons'
 import { isUuid } from '@/lib/communities/ids'
 import {
   getCommunity,
@@ -9,6 +11,8 @@ import {
   getViewer,
   type CommunityPost,
 } from '@/lib/communities/queries'
+import { getMyVotes } from '@/lib/votes/queries'
+import type { MyVotes } from '@/lib/votes/types'
 import JoinButton from './join-button'
 
 export const dynamic = 'force-dynamic'
@@ -46,7 +50,12 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
   }
 
   const { community } = communityResult
-  const role = viewer ? await getMembershipRole(community.id, viewer.userId) : null
+  const [role, myVotes] = viewer
+    ? await Promise.all([
+        getMembershipRole(community.id, viewer.userId),
+        postsResult.ok ? getMyVotes(postsResult.posts.map((p) => p.id)) : {},
+      ])
+    : [null, {}]
 
   return (
     <Shell viewer={viewer}>
@@ -107,11 +116,18 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
             {role === null && viewer ? ' Join it to be the first to post.' : ''}
           </p>
         ) : (
-          <div className="space-y-3">
-            {postsResult.posts.map((post) => (
-              <PostItem key={post.id} post={post} signedIn={Boolean(viewer)} />
-            ))}
-          </div>
+          <LiveVoteCounts postIds={postsResult.posts.map((p) => p.id)}>
+            <div className="space-y-3">
+              {postsResult.posts.map((post) => (
+                <PostItem
+                  key={post.id}
+                  post={post}
+                  signedIn={Boolean(viewer)}
+                  myVotes={myVotes}
+                />
+              ))}
+            </div>
+          </LiveVoteCounts>
         )}
       </section>
     </Shell>
@@ -133,8 +149,16 @@ function Shell({
   )
 }
 
-// Voting isn't built yet, so the vote count is shown as text. Comments link to the post.
-function PostItem({ post, signedIn }: { post: CommunityPost; signedIn: boolean }) {
+// Comments link to the post.
+function PostItem({
+  post,
+  signedIn,
+  myVotes,
+}: {
+  post: CommunityPost
+  signedIn: boolean
+  myVotes: MyVotes
+}) {
   return (
     <article className="rounded-xl border border-[#292d34] bg-[#101319] p-5">
       <div className="flex items-start justify-between gap-3">
@@ -174,11 +198,18 @@ function PostItem({ post, signedIn }: { post: CommunityPost; signedIn: boolean }
           className="mt-4 max-h-96 rounded-lg border border-[#292d34]"
         />
       )}
-      <div className="mt-6 flex flex-wrap gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-        <span>
-          {post.upvote_count} upvote{post.upvote_count === 1 ? '' : 's'}
-        </span>
-        <Link href={`/posts/${post.id}#comments`} className="hover:text-white">
+      <div className="mt-6 flex flex-wrap items-start gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
+        <VoteButtons
+          postId={post.id}
+          upvoteCount={post.upvote_count}
+          downvoteCount={post.downvote_count}
+          myVote={myVotes[post.id] ?? null}
+          canVote={signedIn}
+        />
+        <Link
+          href={`/posts/${post.id}#comments`}
+          className="py-1.5 hover:text-white"
+        >
           ◯ {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
         </Link>
       </div>

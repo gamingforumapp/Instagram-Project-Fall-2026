@@ -7,6 +7,7 @@ import HomeContent, {
   type HomeViewer,
 } from './home-content'
 import { mediaUrl } from '@/lib/storage/media-url'
+import { getMyVotes } from '@/lib/votes/queries'
 
 export const dynamic = 'force-dynamic'
 
@@ -38,6 +39,8 @@ export default async function Home({ searchParams }: HomePageProps) {
         viewer={null}
         feed="everyone"
         canFilterFeed={false}
+        myVotes={{}}
+        canVote={false}
       />
     )
   }
@@ -73,7 +76,7 @@ export default async function Home({ searchParams }: HomePageProps) {
   const postsQuery = supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
     )
     // Count only comments that haven't been deleted.
     .is('comments.deleted_at', null)
@@ -108,6 +111,10 @@ export default async function Home({ searchParams }: HomePageProps) {
     })
   )
 
+  // Only a real signed-in account can vote. The fake preview viewer has none.
+  const canVote = viewerId !== null
+  const myVotes = canVote ? await getMyVotes(posts.map((p) => p.id)) : {}
+
   return (
     <HomeContent
       communities={communityResult.data ?? []}
@@ -120,6 +127,8 @@ export default async function Home({ searchParams }: HomePageProps) {
       viewer={viewer}
       feed={feed}
       canFilterFeed={canFilterFeed}
+      myVotes={myVotes}
+      canVote={canVote}
     />
   )
 }

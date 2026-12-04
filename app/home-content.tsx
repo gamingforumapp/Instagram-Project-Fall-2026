@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import Crest from '@/components/crest'
 import PostCard, { type FeedPost } from '@/components/post-card'
+import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/client'
+import type { MyVotes } from '@/lib/votes/types'
 
 type Community = Pick<Tables<'communities'>, 'id' | 'name' | 'description'>
 
@@ -25,6 +27,17 @@ type Props = {
   viewer: HomeViewer | null
   feed: HomeFeed
   canFilterFeed: boolean
+  /** The viewer's votes on these posts. */
+  myVotes: MyVotes
+  /** True only for a real signed-in account. */
+  canVote: boolean
+}
+
+type FeedSort = 'new' | 'top'
+
+/** Upvotes minus downvotes. */
+function postScore(post: FeedPost) {
+  return post.upvote_count - post.downvote_count
 }
 
 export default function HomeContent({
@@ -34,10 +47,12 @@ export default function HomeContent({
   viewer,
   feed,
   canFilterFeed,
+  myVotes,
+  canVote,
 }: Props) {
   const router = useRouter()
   const [search, setSearch] = useState('')
-  const [sort, setSort] = useState<'newest' | 'popular'>('newest')
+  const [sort, setSort] = useState<FeedSort>('new')
   const [showGate, setShowGate] = useState(false)
 
   async function handleLogout() {
@@ -62,10 +77,12 @@ export default function HomeContent({
     () =>
       posts
         .filter((p) => `${p.title} ${p.content}`.toLowerCase().includes(query))
-        .sort((a, b) =>
-          sort === 'popular'
-            ? b.upvote_count - a.upvote_count
-            : Date.parse(b.created_at) - Date.parse(a.created_at)
+        // Top uses the counts from when the page loaded, so posts don't jump
+        // around as live votes arrive. Ties and New go newest first.
+        .sort(
+          (a, b) =>
+            (sort === 'top' ? postScore(b) - postScore(a) : 0) ||
+            Date.parse(b.created_at) - Date.parse(a.created_at)
         ),
     [posts, query, sort]
   )
@@ -241,12 +258,12 @@ export default function HomeContent({
                   aria-label="Sort public posts"
                   value={sort}
                   onChange={(e) =>
-                    setSort(e.target.value as 'newest' | 'popular')
+                    setSort(e.target.value as FeedSort)
                   }
                   className="ml-2 rounded border border-[#292d34] bg-[#11151b] p-2"
                 >
-                  <option value="newest">Latest posts</option>
-                  <option value="popular">Most liked</option>
+                  <option value="new">New</option>
+                  <option value="top">Top</option>
                 </select>
               </label>
             </div>
@@ -307,42 +324,46 @@ export default function HomeContent({
               )}
             </div>
 
-            <div className="space-y-3">
-              {filteredPosts.map((p) => (
-                <PostCard
-                  key={p.id}
-                  post={p}
-                  action={
-                    p.authorUsername &&
-                    (viewer ? (
-                      <Link
-                        href={`/profile/${p.authorUsername}`}
-                        className="text-xs text-[#e9c980] hover:underline"
-                      >
-                        View profile
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowGate(true)}
-                        className="text-xs text-[#e9c980]"
-                      >
-                        View profile 🔒
-                      </button>
-                    ))
-                  }
-                />
-              ))}
-              {filteredPosts.length === 0 && (
-                <p className="rounded-xl border border-[#292d34] p-6 text-sm text-zinc-400">
-                  {search
-                    ? 'No public posts match your search.'
-                    : feed === 'following'
-                      ? 'No posts from gamers you follow yet. Follow gamers from their profiles to fill this feed.'
-                      : 'No public posts available yet.'}
-                </p>
-              )}
-            </div>
+            <LiveVoteCounts postIds={posts.map((p) => p.id)}>
+              <div className="space-y-3">
+                {filteredPosts.map((p) => (
+                  <PostCard
+                    key={p.id}
+                    post={p}
+                    myVote={myVotes[p.id] ?? null}
+                    canVote={canVote}
+                    action={
+                      p.authorUsername &&
+                      (viewer ? (
+                        <Link
+                          href={`/profile/${p.authorUsername}`}
+                          className="text-xs text-[#e9c980] hover:underline"
+                        >
+                          View profile
+                        </Link>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setShowGate(true)}
+                          className="text-xs text-[#e9c980]"
+                        >
+                          View profile 🔒
+                        </button>
+                      ))
+                    }
+                  />
+                ))}
+                {filteredPosts.length === 0 && (
+                  <p className="rounded-xl border border-[#292d34] p-6 text-sm text-zinc-400">
+                    {search
+                      ? 'No public posts match your search.'
+                      : feed === 'following'
+                        ? 'No posts from gamers you follow yet. Follow gamers from their profiles to fill this feed.'
+                        : 'No public posts available yet.'}
+                  </p>
+                )}
+              </div>
+            </LiveVoteCounts>
           </section>
 
           <aside>
