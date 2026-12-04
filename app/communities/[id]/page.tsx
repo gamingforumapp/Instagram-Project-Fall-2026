@@ -1,15 +1,15 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import PostCard from '@/components/post-card'
 import { SiteHeader } from '@/components/site-header'
 import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
-import { VoteButtons } from '@/components/votes/vote-buttons'
 import { isUuid } from '@/lib/communities/ids'
 import {
   getCommunity,
   getCommunityPosts,
   getMembershipRole,
   getViewer,
-  type CommunityPost,
+  type MembershipRole,
 } from '@/lib/communities/queries'
 import { getMyVotes } from '@/lib/votes/queries'
 import type { MyVotes } from '@/lib/votes/types'
@@ -50,7 +50,7 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
   }
 
   const { community } = communityResult
-  const [role, myVotes] = viewer
+  const [role, myVotes]: [MembershipRole, MyVotes] = viewer
     ? await Promise.all([
         getMembershipRole(community.id, viewer.userId),
         postsResult.ok ? getMyVotes(postsResult.posts.map((p) => p.id)) : {},
@@ -119,11 +119,13 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
           <LiveVoteCounts postIds={postsResult.posts.map((p) => p.id)}>
             <div className="space-y-3">
               {postsResult.posts.map((post) => (
-                <PostItem
+                <PostCard
                   key={post.id}
                   post={post}
-                  signedIn={Boolean(viewer)}
-                  myVotes={myVotes}
+                  showCommunity={false}
+                  canViewProfiles={Boolean(viewer)}
+                  myVote={myVotes[post.id] ?? null}
+                  canVote={Boolean(viewer)}
                 />
               ))}
             </div>
@@ -146,73 +148,5 @@ function Shell({
       <SiteHeader active="communities" viewer={viewer} />
       <main className="mx-auto max-w-6xl px-5 py-9">{children}</main>
     </div>
-  )
-}
-
-// Comments link to the post.
-function PostItem({
-  post,
-  signedIn,
-  myVotes,
-}: {
-  post: CommunityPost
-  signedIn: boolean
-  myVotes: MyVotes
-}) {
-  return (
-    <article className="rounded-xl border border-[#292d34] bg-[#101319] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="font-semibold">
-            <Link href={`/posts/${post.id}`} className="hover:underline">
-              {post.title}
-            </Link>
-          </h3>
-          <p className="mt-1 text-xs text-zinc-500">
-            {dateFormat.format(new Date(post.created_at))}
-          </p>
-        </div>
-        {post.authorUsername && signedIn && (
-          <Link
-            href={`/profile/${post.authorUsername}`}
-            className="shrink-0 text-xs text-[#e9c980] hover:underline"
-          >
-            View profile
-          </Link>
-        )}
-      </div>
-
-      {post.content && (
-        <p className="mt-5 whitespace-pre-wrap text-sm text-zinc-300">
-          {post.content}
-        </p>
-      )}
-      {post.imageUrl && (
-        // A user upload in the public R2 media bucket. next/image would need
-        // the media host added to next.config.ts.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={post.imageUrl}
-          alt={`Image from the post: ${post.title}`}
-          loading="lazy"
-          className="mt-4 max-h-96 rounded-lg border border-[#292d34]"
-        />
-      )}
-      <div className="mt-6 flex flex-wrap items-start gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-        <VoteButtons
-          postId={post.id}
-          upvoteCount={post.upvote_count}
-          downvoteCount={post.downvote_count}
-          myVote={myVotes[post.id] ?? null}
-          canVote={signedIn}
-        />
-        <Link
-          href={`/posts/${post.id}#comments`}
-          className="py-1.5 hover:text-white"
-        >
-          ◯ {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
-        </Link>
-      </div>
-    </article>
   )
 }

@@ -4,7 +4,10 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useMemo, useState } from 'react'
 import Crest from '@/components/crest'
-import PostCard, { type FeedPost } from '@/components/post-card'
+import PostCard, {
+  type FeedPost,
+  type PostCardVariant,
+} from '@/components/post-card'
 import { LiveVoteCounts } from '@/components/votes/live-vote-counts'
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/client'
@@ -12,17 +15,13 @@ import type { MyVotes } from '@/lib/votes/types'
 
 type Community = Pick<Tables<'communities'>, 'id' | 'name' | 'description'>
 
-export type HomePost = FeedPost & {
-  authorUsername: string | null
-}
-
 export type HomeViewer = { displayName: string }
 
 export type HomeFeed = 'everyone' | 'following'
 
 type Props = {
   communities: Community[]
-  posts: HomePost[]
+  posts: FeedPost[]
   dataState: 'ready' | 'error' | 'unconfigured'
   viewer: HomeViewer | null
   feed: HomeFeed
@@ -53,6 +52,7 @@ export default function HomeContent({
   const router = useRouter()
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState<FeedSort>('new')
+  const [layout, setLayout] = useState<PostCardVariant>('card')
   const [showGate, setShowGate] = useState(false)
 
   async function handleLogout() {
@@ -246,26 +246,49 @@ export default function HomeContent({
           </div>
         </section>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold">
                 Public feed <span className="text-[#e9b74e]">◎</span>
               </h2>
-              <label className="text-xs text-zinc-400">
-                Sort{' '}
-                <select
-                  aria-label="Sort public posts"
-                  value={sort}
-                  onChange={(e) =>
-                    setSort(e.target.value as FeedSort)
-                  }
-                  className="ml-2 rounded border border-[#292d34] bg-[#11151b] p-2"
+              <div className="flex flex-wrap items-center justify-end gap-3">
+                <div
+                  role="group"
+                  aria-label="Post layout"
+                  className="flex rounded-lg border border-[#292d34] p-0.5 text-xs"
                 >
-                  <option value="new">New</option>
-                  <option value="top">Top</option>
-                </select>
-              </label>
+                  {(['card', 'compact'] as const).map((option) => (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setLayout(option)}
+                      aria-pressed={layout === option}
+                      className={
+                        layout === option
+                          ? 'rounded-md bg-[#211b12] px-2.5 py-1.5 text-[#e9c980]'
+                          : 'rounded-md px-2.5 py-1.5 text-zinc-400 hover:text-white'
+                      }
+                    >
+                      {option === 'card' ? 'Card' : 'Compact'}
+                    </button>
+                  ))}
+                </div>
+                <label className="text-xs text-zinc-400">
+                  Sort{' '}
+                  <select
+                    aria-label="Sort public posts"
+                    value={sort}
+                    onChange={(e) =>
+                      setSort(e.target.value as FeedSort)
+                    }
+                    className="ml-2 rounded border border-[#292d34] bg-[#11151b] p-2"
+                  >
+                    <option value="new">New</option>
+                    <option value="top">Top</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             {canFilterFeed && (
@@ -325,32 +348,15 @@ export default function HomeContent({
             </div>
 
             <LiveVoteCounts postIds={posts.map((p) => p.id)}>
-              <div className="space-y-3">
+              <div className={layout === 'compact' ? 'space-y-2' : 'space-y-3'}>
                 {filteredPosts.map((p) => (
                   <PostCard
                     key={p.id}
                     post={p}
+                    variant={layout}
+                    canViewProfiles={viewer !== null}
                     myVote={myVotes[p.id] ?? null}
                     canVote={canVote}
-                    action={
-                      p.authorUsername &&
-                      (viewer ? (
-                        <Link
-                          href={`/profile/${p.authorUsername}`}
-                          className="text-xs text-[#e9c980] hover:underline"
-                        >
-                          View profile
-                        </Link>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setShowGate(true)}
-                          className="text-xs text-[#e9c980]"
-                        >
-                          View profile 🔒
-                        </button>
-                      ))
-                    }
                   />
                 ))}
                 {filteredPosts.length === 0 && (

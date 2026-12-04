@@ -2,7 +2,7 @@ import 'server-only'
 
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
-import { mediaUrl } from '@/lib/storage/media-url'
+import { FEED_POST_SELECT, toFeedPost, type FeedPost } from '@/lib/posts/feed'
 
 export type CommunityListItem = Pick<
   Tables<'communities'>,
@@ -18,15 +18,7 @@ export type CommunityDetail = Pick<
   game: { name: string } | null
 }
 
-export type CommunityPost = Pick<
-  Tables<'posts'>,
-  'id' | 'title' | 'content' | 'created_at' | 'upvote_count' | 'downvote_count'
-> & {
-  authorUsername: string | null
-  imageUrl: string | null
-  /** Comments that haven't been deleted. */
-  commentCount: number
-}
+export type CommunityPost = FeedPost
 
 export type MembershipRole = Tables<'community_members'>['role'] | null
 
@@ -106,12 +98,9 @@ export async function getCommunityPosts(
 ): Promise<{ ok: true; posts: CommunityPost[] } | { ok: false }> {
   const supabase = await createClient()
 
-  // posts also reach profiles through post_votes, so name the author link.
   const { data, error } = await supabase
     .from('posts')
-    .select(
-      'id, title, content, created_at, upvote_count, downvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
-    )
+    .select(FEED_POST_SELECT)
     .eq('community_id', communityId)
     // Count only comments that haven't been deleted.
     .is('comments.deleted_at', null)
@@ -125,14 +114,7 @@ export async function getCommunityPosts(
     return { ok: false }
   }
 
-  const posts = data.map(({ image_path, profiles, comments, ...post }) => ({
-    ...post,
-    authorUsername: profiles?.username ?? null,
-    commentCount: comments[0]?.count ?? 0,
-    imageUrl: image_path
-      ? mediaUrl(image_path)
-      : null,
-  }))
+  const posts = data.map(toFeedPost)
 
   return { ok: true, posts }
 }
