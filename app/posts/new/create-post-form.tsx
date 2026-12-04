@@ -1,9 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Tables } from '@/lib/database.types'
-import { createPost } from '@/lib/posts/actions'
+import { createPost, type CreatePostResult } from '@/lib/posts/actions'
 import {
   createImageUpload,
   discardImageUpload,
@@ -20,6 +21,7 @@ type CreatePostFormProps = {
 }
 
 export default function CreatePostForm({ communities }: CreatePostFormProps) {
+  const router = useRouter()
   const fileInput = useRef<HTMLInputElement>(null)
 
   const [communityId, setCommunityId] = useState('')
@@ -29,7 +31,6 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
   const [image, setImage] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [posted, setPosted] = useState(false)
 
   const previewUrl = useMemo(
     () => (image ? URL.createObjectURL(image) : null),
@@ -52,7 +53,6 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
     if (!file) return
 
     setErrorMsg(null)
-    setPosted(false)
     if (!IMAGE_EXTENSIONS[file.type]) {
       setErrorMsg('Images must be PNG, JPEG, WebP, or GIF.')
       removeImage()
@@ -70,7 +70,6 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setErrorMsg(null)
-    setPosted(false)
     setLoading(true)
 
     let imagePath: string | null = null
@@ -111,31 +110,29 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
       imagePath = upload.key
     }
 
-    let failure: string | null = null
+    let result: CreatePostResult
     try {
-      const result = await createPost({ communityId, title, content, imagePath })
-      if (!result.ok) failure = result.error
+      result = await createPost({ communityId, title, content, imagePath })
     } catch {
-      failure = 'Your post could not be saved. Please try again.'
+      result = {
+        ok: false,
+        error: 'Your post could not be saved. Please try again.',
+      }
     }
 
-    if (failure) {
+    if (!result.ok) {
       // Don't leave an unused file behind, since it counts against storage.
       if (imagePath) {
         await discardImageUpload(imagePath).catch(() => {})
       }
-      setErrorMsg(failure)
+      setErrorMsg(result.error)
       setLoading(false)
       return
     }
 
-    setCommunityId('')
-    setTitle('')
-    setContent('')
-    removeImage()
-    setTab('text')
-    setPosted(true)
-    setLoading(false)
+    // Opens the new post. Stays in the loading state until its page has loaded.
+    router.push(`/posts/${result.postId}`)
+    router.refresh()
   }
 
   const canSubmit = communityId !== '' && title.trim() !== '' && !loading
@@ -155,15 +152,6 @@ export default function CreatePostForm({ communities }: CreatePostFormProps) {
       {errorMsg && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
           {errorMsg}
-        </div>
-      )}
-
-      {posted && (
-        <div
-          role="status"
-          className="rounded-lg border border-[#5c4426] bg-[#211a11] p-3 text-sm text-[#e7c788]"
-        >
-          ◎ Your post has been published.
         </div>
       )}
 

@@ -21,7 +21,9 @@ export type UpdatePostInput = {
 }
 
 export type PostActionResult = { ok: true } | { ok: false; error: string }
-export type CreatePostResult = PostActionResult
+export type CreatePostResult =
+  | { ok: true; postId: string }
+  | { ok: false; error: string }
 
 // The checks a new post and an edited post share. Returns the trimmed title,
 // or the message to show the author.
@@ -84,19 +86,24 @@ export async function createPost(
     return { ok: false, error: 'Join this community before posting in it.' }
   }
 
-  const { error } = await supabase.from('posts').insert({
-    author_id: userId,
-    community_id: input.communityId,
-    title: text.title,
-    content: input.content,
-    image_path: input.imagePath,
-  })
+  // The new post's id is read back, so the form can open the post.
+  const { data, error } = await supabase
+    .from('posts')
+    .insert({
+      author_id: userId,
+      community_id: input.communityId,
+      title: text.title,
+      content: input.content,
+      image_path: input.imagePath,
+    })
+    .select('id')
+    .single()
 
-  if (error) {
+  if (error || !data) {
     return { ok: false, error: 'Your post could not be saved. Please try again.' }
   }
 
-  return { ok: true }
+  return { ok: true, postId: data.id }
 }
 
 /** Changes the title and body text of the signed-in user's own post. */
