@@ -1,83 +1,146 @@
 import Link from 'next/link'
-import type { ReactNode } from 'react'
+import {
+  authorName,
+  formatPostDate,
+  PostByline,
+} from '@/components/posts/post-byline'
 import { VoteButtons } from '@/components/votes/vote-buttons'
-import type { Tables } from '@/lib/database.types'
+import type { FeedPost } from '@/lib/posts/feed'
 import type { VoteValue } from '@/lib/votes/types'
 
-export type FeedPost = Pick<
-  Tables<'posts'>,
-  'id' | 'title' | 'content' | 'created_at' | 'upvote_count' | 'downvote_count'
-> & {
-  imageUrl: string | null
-  /** Comments that haven't been deleted. */
-  commentCount: number
-}
+export type { FeedPost } from '@/lib/posts/feed'
 
-// A fixed locale and time zone, so the server and the browser render the same
-// date and React doesn't report a hydration mismatch.
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  dateStyle: 'medium',
-  timeZone: 'UTC',
-})
+export type PostCardVariant = 'card' | 'compact'
 
-export default function PostCard({
-  post,
-  meta = 'Public post',
-  action,
-  myVote = null,
-  canVote = false,
-}: {
+type PostCardProps = {
   post: FeedPost
-  meta?: string
-  action?: ReactNode
+  /** 'compact' shows one row per post. */
+  variant?: PostCardVariant
+  /** Hide the community chip, e.g. on that community's own page. */
+  showCommunity?: boolean
+  /** Hide the author, e.g. on the author's own profile. */
+  showAuthor?: boolean
+  /** Profiles are for signed-in users, so only they get author links. */
+  canViewProfiles?: boolean
   /** The viewer's vote on this post. */
   myVote?: VoteValue | null
   /** False for signed-out visitors: the arrows ask them to sign in. */
   canVote?: boolean
-}) {
-  return (
-    <article className="rounded-xl border border-[#292d34] bg-[#101319] p-5">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="font-semibold">
+}
+
+function commentLabel(count: number) {
+  return `${count} comment${count === 1 ? '' : 's'}`
+}
+
+export default function PostCard({
+  post,
+  variant = 'card',
+  showCommunity = true,
+  showAuthor = true,
+  canViewProfiles = false,
+  myVote = null,
+  canVote = false,
+}: PostCardProps) {
+  const votes = (
+    <VoteButtons
+      size={variant === 'compact' ? 'sm' : 'md'}
+      postId={post.id}
+      upvoteCount={post.upvote_count}
+      downvoteCount={post.downvote_count}
+      myVote={myVote}
+      canVote={canVote}
+      orientation="column"
+    />
+  )
+
+  if (variant === 'compact') {
+    const meta = [
+      showCommunity && post.community ? post.community.name : null,
+      showAuthor ? authorName(post.author) : null,
+      formatPostDate(post.created_at),
+      commentLabel(post.commentCount),
+    ].filter(Boolean)
+
+    return (
+      <article className="flex items-center gap-3 rounded-xl border border-[#292d34] bg-[#101319] px-3 py-2">
+        {votes}
+        <Link
+          href={`/posts/${post.id}`}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#292d34] bg-[#0b0d11] text-zinc-600"
+        >
+          {post.imageUrl ? (
+            // A user upload in the public R2 media bucket. next/image would
+            // need the media host added to next.config.ts.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={post.imageUrl}
+              alt=""
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span className="text-lg">≡</span>
+          )}
+        </Link>
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-semibold">
             <Link href={`/posts/${post.id}`} className="hover:underline">
               {post.title}
             </Link>
           </h3>
-          <p className="mt-1 text-xs text-zinc-500">
-            {meta} · {dateFormat.format(new Date(post.created_at))}
-          </p>
+          <p className="truncate text-xs text-zinc-500">{meta.join(' · ')}</p>
         </div>
-        {action}
+      </article>
+    )
+  }
+
+  return (
+    <article className="flex rounded-xl border border-[#292d34] bg-[#101319]">
+      <div className="flex w-12 shrink-0 justify-center border-r border-[#23262b] py-3">
+        {votes}
       </div>
-      <p className="mt-5 whitespace-pre-wrap text-sm text-zinc-300">
-        {post.content}
-      </p>
-      {post.imageUrl && (
-        // A user upload in the public R2 media bucket. next/image
-        // would need the media host added to next.config.ts.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={post.imageUrl}
-          alt={`Image from the post: ${post.title}`}
-          loading="lazy"
-          className="mt-4 max-h-96 rounded-lg border border-[#292d34]"
+      <div className="min-w-0 flex-1 p-4">
+        <PostByline
+          author={post.author}
+          community={post.community}
+          createdAt={post.created_at}
+          showCommunity={showCommunity}
+          showAuthor={showAuthor}
+          canViewProfiles={canViewProfiles}
         />
-      )}
-      <div className="mt-6 flex flex-wrap items-start gap-5 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-        <VoteButtons
-          postId={post.id}
-          upvoteCount={post.upvote_count}
-          downvoteCount={post.downvote_count}
-          myVote={myVote}
-          canVote={canVote}
-        />
-        <Link
-          href={`/posts/${post.id}#comments`}
-          className="py-1.5 hover:text-white"
-        >
-          ◯ {post.commentCount} comment{post.commentCount === 1 ? '' : 's'}
-        </Link>
+        <h3 className="mt-2 break-words font-semibold">
+          <Link href={`/posts/${post.id}`} className="hover:underline">
+            {post.title}
+          </Link>
+        </h3>
+        {post.content && (
+          <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-sm text-zinc-300">
+            {post.content}
+          </p>
+        )}
+        {post.imageUrl && (
+          <Link
+            href={`/posts/${post.id}`}
+            className="mt-3 block aspect-video overflow-hidden rounded-lg border border-[#292d34] bg-[#0b0d11]"
+          >
+            {/* A user upload in the public R2 media bucket. next/image would
+                need the media host added to next.config.ts. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={post.imageUrl}
+              alt={`Image from the post: ${post.title}`}
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </Link>
+        )}
+        <div className="mt-3 text-xs text-zinc-400">
+          <Link href={`/posts/${post.id}#comments`} className="hover:text-white">
+            ◯ {commentLabel(post.commentCount)}
+          </Link>
+        </div>
       </div>
     </article>
   )

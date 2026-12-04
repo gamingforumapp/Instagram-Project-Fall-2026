@@ -1,12 +1,8 @@
 import { getFollowingIds } from '@/lib/follows/queries'
 import { getCurrentUserProfile } from '@/lib/profile/queries'
 import { createClient } from '@/lib/supabase/server'
-import HomeContent, {
-  type HomeFeed,
-  type HomePost,
-  type HomeViewer,
-} from './home-content'
-import { mediaUrl } from '@/lib/storage/media-url'
+import HomeContent, { type HomeFeed, type HomeViewer } from './home-content'
+import { FEED_POST_SELECT, toFeedPost } from '@/lib/posts/feed'
 import { getMyVotes } from '@/lib/votes/queries'
 
 export const dynamic = 'force-dynamic'
@@ -72,12 +68,9 @@ export default async function Home({ searchParams }: HomePageProps) {
 
   // NSFW and spoiler posts stay out of the public feed until the blur from
   // issue #10 exists, since nothing here could hide them.
-  // posts also reach profiles through post_votes, so name the author link.
   const postsQuery = supabase
     .from('posts')
-    .select(
-      'id, title, content, created_at, upvote_count, downvote_count, image_path, profiles!posts_author_id_fkey(username), comments!comments_post_id_fkey(count)'
-    )
+    .select(FEED_POST_SELECT)
     // Count only comments that haven't been deleted.
     .is('comments.deleted_at', null)
     .eq('is_nsfw', false)
@@ -100,16 +93,7 @@ export default async function Home({ searchParams }: HomePageProps) {
       : postsQuery,
   ])
 
-  const posts: HomePost[] = (postResult.data ?? []).map(
-    ({ image_path, profiles, comments, ...post }) => ({
-      ...post,
-      authorUsername: profiles?.username ?? null,
-      commentCount: comments[0]?.count ?? 0,
-      imageUrl: image_path
-        ? mediaUrl(image_path)
-        : null,
-    })
-  )
+  const posts = (postResult.data ?? []).map(toFeedPost)
 
   // Only a real signed-in account can vote. The fake preview viewer has none.
   const canVote = viewerId !== null

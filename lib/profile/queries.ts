@@ -1,14 +1,11 @@
 import 'server-only'
 
-import type { FeedPost } from '@/components/post-card'
+import { FEED_POST_SELECT, toFeedPost, type FeedPost } from '@/lib/posts/feed'
 import type { Tables } from '@/lib/database.types'
 import { createClient } from '@/lib/supabase/server'
 import type { GamerTags, Profile } from '@/types/profile'
-import { mediaUrl } from '@/lib/storage/media-url'
 
-export type ProfilePost = FeedPost & {
-  communityName: string | null
-}
+export type ProfilePost = FeedPost
 
 export type ProfileCommunity = Pick<Tables<'communities'>, 'id' | 'name'> & {
   role: Tables<'community_members'>['role']
@@ -148,9 +145,7 @@ export async function getProfilePosts(
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('posts')
-    .select(
-      'id, title, content, created_at, upvote_count, downvote_count, image_path, communities(name), comments!comments_post_id_fkey(count)'
-    )
+    .select(FEED_POST_SELECT)
     .eq('author_id', profileId)
     // Count only comments that haven't been deleted.
     .is('comments.deleted_at', null)
@@ -164,14 +159,7 @@ export async function getProfilePosts(
   }
 
   return {
-    posts: data.map(({ image_path, communities, comments, ...post }) => ({
-      ...post,
-      communityName: communities?.name ?? null,
-      commentCount: comments[0]?.count ?? 0,
-      imageUrl: image_path
-        ? mediaUrl(image_path)
-        : null,
-    })),
+    posts: data.map(toFeedPost),
     error: false,
   }
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { Avatar } from "@/components/avatar";
 import { usePostComments } from "@/lib/hooks/usePostComments";
 import type { CommentWithAuthor, CommentThreadItem } from "@/types/comments";
 
@@ -17,12 +18,23 @@ interface PostCommentsProps {
   postId: string;
   initialComments?: CommentWithAuthor[];
   currentUserId?: string | null;
+  /** The post's author, whose comments get an "OP" tag. */
+  postAuthorId?: string | null;
+}
+
+/** How many replies sit below a comment, at any depth. */
+function countReplies(comment: CommentThreadItem): number {
+  return (comment.replies ?? []).reduce(
+    (total, reply) => total + 1 + countReplies(reply),
+    0
+  );
 }
 
 export function PostComments({
   postId,
   initialComments = [],
   currentUserId,
+  postAuthorId,
 }: PostCommentsProps) {
   const { thread, loading, error, addComment, deleteComment } =
     usePostComments(postId, initialComments);
@@ -55,8 +67,8 @@ export function PostComments({
   };
 
   return (
-    <section className="w-full space-y-6">
-      <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
+    <section className="w-full space-y-6 rounded-xl border border-[#292d34] bg-[#101319] p-5 sm:p-6">
+      <div className="flex items-center justify-between border-b border-[#23262b] pb-3">
         <h2 className="text-xl font-bold tracking-tight text-white">
           Comments
         </h2>
@@ -127,6 +139,7 @@ export function PostComments({
               key={comment.id}
               comment={comment}
               currentUserId={currentUserId}
+              postAuthorId={postAuthorId}
               onReply={addComment}
               onDelete={deleteComment}
             />
@@ -140,6 +153,7 @@ export function PostComments({
 interface CommentItemProps {
   comment: CommentThreadItem;
   currentUserId?: string | null;
+  postAuthorId?: string | null;
   onReply: (
     content: string,
     parentId?: string | null
@@ -151,10 +165,12 @@ interface CommentItemProps {
 function CommentItem({
   comment,
   currentUserId,
+  postAuthorId,
   onReply,
   onDelete,
   depth = 0,
 }: CommentItemProps) {
+  const [showReplies, setShowReplies] = useState(true);
   const [isReplying, setIsReplying] = useState(false);
   const [replyContent, setReplyContent] = useState("");
   const [submittingReply, setSubmittingReply] = useState(false);
@@ -163,6 +179,12 @@ function CommentItem({
 
   const isAuthor = currentUserId && comment.author_id === currentUserId;
   const isDeleted = comment.deleted_at !== null;
+  const isOp =
+    !isDeleted && !!postAuthorId && comment.author_id === postAuthorId;
+  const replyCount = countReplies(comment);
+  const displayName = isDeleted
+    ? "[deleted]"
+    : comment.author?.display_name || comment.author?.username || "Anonymous";
 
   const handleReplySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -197,37 +219,35 @@ function CommentItem({
     <div
       className={`space-y-3 ${
         depth > 0
-          ? "ml-4 border-l-2 border-zinc-800 pl-4 sm:ml-6 sm:pl-6"
-          : "border-b border-zinc-900 pb-4"
+          ? "ml-3 border-l-2 border-[#23262b] pl-4 sm:ml-3.5 sm:pl-5"
+          : "border-b border-[#1b1f26] pb-4 last:border-b-0"
       }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2">
-          {comment.author?.avatar_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={comment.author.avatar_url}
-              alt={comment.author.display_name || "User"}
-              className="h-7 w-7 rounded-full object-cover"
-            />
+          {isDeleted ? (
+            <span
+              aria-hidden="true"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#171b22] text-[10px] text-zinc-500"
+            >
+              ?
+            </span>
           ) : (
-            <div className="flex h-7 w-7 items-center justify-center rounded-full bg-zinc-800 text-xs font-semibold text-zinc-300">
-              {(
-                comment.author?.display_name?.[0] ||
-                comment.author?.username?.[0] ||
-                "?"
-              ).toUpperCase()}
-            </div>
+            <Avatar url={comment.author?.avatar_url} name={displayName} />
           )}
 
           <div>
             <span className="text-xs font-semibold text-zinc-200">
-              {isDeleted
-                ? "[deleted]"
-                : comment.author?.display_name ||
-                  comment.author?.username ||
-                  "Anonymous"}
+              {displayName}
             </span>
+            {isOp && (
+              <span
+                title="Original poster"
+                className="ml-1.5 rounded bg-[#211b12] px-1.5 py-0.5 text-[10px] font-semibold text-[#e9c980]"
+              >
+                OP
+              </span>
+            )}
             {comment.author?.username && !isDeleted && (
               <span className="ml-1.5 text-xs text-zinc-500">
                 @{comment.author.username}
@@ -258,14 +278,26 @@ function CommentItem({
         )}
       </div>
 
-      {!isDeleted && currentUserId && (
-        <div>
-          <button
-            onClick={() => setIsReplying(!isReplying)}
-            className="text-xs font-medium text-zinc-400 hover:text-[#e9c980] transition"
-          >
-            {isReplying ? "Cancel" : "Reply"}
-          </button>
+      {((!isDeleted && currentUserId) || replyCount > 0) && (
+        <div className="flex gap-4">
+          {!isDeleted && currentUserId && (
+            <button
+              onClick={() => setIsReplying(!isReplying)}
+              className="text-xs font-medium text-zinc-400 hover:text-[#e9c980] transition"
+            >
+              {isReplying ? "Cancel" : "Reply"}
+            </button>
+          )}
+          {replyCount > 0 && (
+            <button
+              onClick={() => setShowReplies(!showReplies)}
+              aria-expanded={showReplies}
+              className="text-xs font-medium text-zinc-400 hover:text-[#e9c980] transition"
+            >
+              {showReplies ? "Hide" : "Show"} {replyCount}{" "}
+              {replyCount === 1 ? "reply" : "replies"}
+            </button>
+          )}
         </div>
       )}
 
@@ -299,13 +331,14 @@ function CommentItem({
       )}
 
       {/* Nested Replies */}
-      {comment.replies && comment.replies.length > 0 && (
+      {showReplies && comment.replies && comment.replies.length > 0 && (
         <div className="mt-3 space-y-3">
           {comment.replies.map((reply) => (
             <CommentItem
               key={reply.id}
               comment={reply}
               currentUserId={currentUserId}
+              postAuthorId={postAuthorId}
               onReply={onReply}
               onDelete={onDelete}
               depth={depth + 1}

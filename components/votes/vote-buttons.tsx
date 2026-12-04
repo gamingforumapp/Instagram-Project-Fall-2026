@@ -16,6 +16,9 @@ type Props = {
   myVote: VoteValue | null
   /** False for signed-out visitors: clicking an arrow asks them to sign in. */
   canVote: boolean
+  /** 'column' stacks the arrows for a vote column beside a post. */
+  orientation?: 'row' | 'column'
+  size?: 'sm' | 'md' | 'lg'
 }
 
 type TimedCounts = VoteCounts & { receivedAt: number }
@@ -43,6 +46,8 @@ export function VoteButtons({
   downvoteCount,
   myVote: initialVote,
   canVote,
+  orientation = 'row',
+  size = 'md',
 }: Props) {
   const live = useLiveVoteCounts(postId)
   const [myVote, setMyVote] = useState<VoteValue | null>(initialVote)
@@ -99,12 +104,14 @@ export function VoteButtons({
     })
   }
 
-  const arrow =
-    'flex h-7 w-7 items-center justify-center rounded transition hover:bg-[#1b1f26] disabled:cursor-wait'
+  const column = orientation === 'column'
+  const arrow = `flex items-center justify-center rounded transition hover:bg-[#1b1f26] disabled:cursor-wait ${
+    size === 'lg' ? 'h-9 w-9 text-lg' : size === 'sm' ? 'h-5 w-6 text-xs' : 'h-7 w-7'
+  }`
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1">
+    <div className={`flex flex-col gap-1 ${column ? 'relative items-center' : ''}`}>
+      <div className={`flex items-center ${column ? 'flex-col gap-0.5' : 'gap-1'}`}>
         <button
           type="button"
           onClick={() => vote(1)}
@@ -118,7 +125,7 @@ export function VoteButtons({
         <span
           title={breakdown}
           aria-label={`Score ${score}: ${breakdown}`}
-          className={`min-w-6 text-center text-sm font-semibold ${
+          className={`min-w-6 text-center font-semibold ${size === 'lg' ? 'text-base' : size === 'sm' ? 'text-xs leading-4' : 'text-sm'} ${
             myVote === 1
               ? 'text-[#e9b74e]'
               : myVote === -1
@@ -141,12 +148,12 @@ export function VoteButtons({
       </div>
 
       {error && (
-        <p role="alert" className="text-xs text-red-400">
+        <p role="alert" className={`text-xs text-red-400 ${column ? 'absolute left-full top-0 z-10 ml-2 w-48 rounded-lg border border-[#292d34] bg-[#101319] p-2' : ''}`}>
           {error}
         </p>
       )}
       {showSignIn && (
-        <p role="status" className="text-xs text-zinc-400">
+        <p role="status" className={`text-xs text-zinc-400 ${column ? 'absolute left-full top-0 z-10 ml-2 w-48 rounded-lg border border-[#292d34] bg-[#101319] p-2' : ''}`}>
           <Link href="/login" className="text-[#e9c980] hover:underline">
             Sign in
           </Link>{' '}
