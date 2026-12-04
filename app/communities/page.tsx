@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import Link from 'next/link'
 import { CommunityCard } from '@/components/community-card'
 import { SiteHeader } from '@/components/site-header'
 import { getCommunities, getViewer } from '@/lib/communities/queries'
@@ -17,14 +18,26 @@ export default async function CommunitiesPage() {
       <SiteHeader active="communities" viewer={viewer} />
 
       <main className="mx-auto max-w-6xl px-5 py-9">
-        <p className="mb-2 text-xs font-semibold tracking-wider text-[#e9b74e]">
-          FIND YOUR GAME
-        </p>
-        <h1 className="text-4xl font-semibold">Communities</h1>
-        <p className="mt-3 max-w-xl text-sm text-zinc-400">
-          Browse every community on Faction. Open one to see its posts
-          {viewer ? ', and join it to post there.' : '.'}
-        </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="mb-2 text-xs font-semibold tracking-wider text-[#e9b74e]">
+              FIND YOUR GAME
+            </p>
+            <h1 className="text-4xl font-semibold">Communities</h1>
+            <p className="mt-3 max-w-xl text-sm text-zinc-400">
+              Browse every community on Faction. Open one to see its posts
+              {viewer ? ', and join it to post there.' : '.'}
+            </p>
+          </div>
+          {viewer && (
+            <Link
+              href="/communities/new"
+              className="rounded-lg bg-[#e9b74e] px-4 py-2 text-sm font-semibold text-black hover:brightness-110"
+            >
+              Create community
+            </Link>
+          )}
+        </div>
 
         {!result.ok ? (
           <p className="mt-8 rounded-xl border border-[#292d34] p-6 text-sm text-zinc-400">

@@ -2,9 +2,23 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import {
+  MAX_COMMUNITY_DESCRIPTION_LENGTH,
+  MAX_COMMUNITY_NAME_LENGTH,
+  MIN_COMMUNITY_NAME_LENGTH,
+} from '@/lib/communities/constants'
 import { isUuid } from '@/lib/communities/ids'
 
 export type MembershipResult = { ok: true } | { ok: false; error: string }
+
+export type CreateCommunityInput = {
+  name: string
+  description: string
+}
+
+export type CreateCommunityResult =
+  | { ok: true; communityId: string }
+  | { ok: false; error: string }
 
 // Postgres code for "this row already exists".
 const UNIQUE_VIOLATION = '23505'
@@ -91,4 +105,67 @@ export async function leaveCommunity(
 
   refreshCommunityPages(communityId)
   return { ok: true }
+}
+
+/**
+ * Creates a community owned by the signed-in user. A database trigger adds
+ * them to it as the owner, so they can post there right away.
+ */
+export async function createCommunity(
+  input: CreateCommunityInput
+): Promise<CreateCommunityResult> {
+  const failed = {
+    ok: false as const,
+    error: 'Your community could not be created. Please try again.',
+  }
+
+  const { supabase, userId } = await getSignedInUserId()
+  if (!userId) {
+    return { ok: false, error: 'Please log in to create a community.' }
+  }
+
+  if (
+    typeof input?.name !== 'string' ||
+    typeof input?.description !== 'string'
+  ) {
+    return failed
+  }
+
+  const name = input.name.trim()
+  const description = input.description.trim()
+
+  if (name.length < MIN_COMMUNITY_NAME_LENGTH) {
+    return {
+      ok: false,
+      error: `Community names need at least ${MIN_COMMUNITY_NAME_LENGTH} characters.`,
+    }
+  }
+  if (name.length > MAX_COMMUNITY_NAME_LENGTH) {
+    return {
+      ok: false,
+      error: `Community names can be up to ${MAX_COMMUNITY_NAME_LENGTH} characters.`,
+    }
+  }
+  if (description.length > MAX_COMMUNITY_DESCRIPTION_LENGTH) {
+    return {
+      ok: false,
+      error: `Descriptions can be up to ${MAX_COMMUNITY_DESCRIPTION_LENGTH} characters.`,
+    }
+  }
+
+  // The new community's id is read back, so the form can open its page.
+  const { data, error } = await supabase
+    .from('communities')
+    .insert({ name, description: description || null, created_by: userId })
+    .select('id')
+    .single()
+
+  // Names are unique ignoring case.
+  if (error?.code === UNIQUE_VIOLATION) {
+    return { ok: false, error: 'A community with that name already exists.' }
+  }
+  if (error || !data) return failed
+
+  revalidatePath('/communities')
+  return { ok: true, communityId: data.id }
 }
