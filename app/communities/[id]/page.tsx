@@ -9,6 +9,7 @@ import {
   getCommunityPosts,
   getMembershipRole,
   getViewer,
+  type CommunityPostSort,
   type MembershipRole,
 } from '@/lib/communities/queries'
 import { getMyVotes } from '@/lib/votes/queries'
@@ -25,16 +26,28 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 
 interface CommunityPageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ sort?: string | string[] }>
 }
 
-export default async function CommunityPage({ params }: CommunityPageProps) {
-  const { id } = await params
+const SORT_LABELS: Record<CommunityPostSort, string> = {
+  new: 'New',
+  top: 'Top',
+}
+
+export default async function CommunityPage({
+  params,
+  searchParams,
+}: CommunityPageProps) {
+  const [{ id }, { sort: sortParam }] = await Promise.all([params, searchParams])
   if (!isUuid(id)) notFound()
+
+  // Anything other than ?sort=top shows the newest posts first.
+  const sort: CommunityPostSort = sortParam === 'top' ? 'top' : 'new'
 
   const [viewer, communityResult, postsResult] = await Promise.all([
     getViewer(),
     getCommunity(id),
-    getCommunityPosts(id),
+    getCommunityPosts(id, sort),
   ])
 
   if (communityResult.status === 'not_found') notFound()
@@ -94,16 +107,43 @@ export default async function CommunityPage({ params }: CommunityPageProps) {
       </section>
 
       <section className="mt-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Posts</h2>
-          {role !== null && (
-            <Link
-              href="/posts/new"
-              className="rounded-lg border border-[#30343b] px-3 py-2 text-sm hover:bg-[#171b22]"
+          <div className="flex flex-wrap items-center gap-3">
+            <nav
+              aria-label="Sort posts"
+              className="flex rounded-lg border border-[#292d34] p-0.5 text-xs"
             >
-              Create post
-            </Link>
-          )}
+              {(Object.keys(SORT_LABELS) as CommunityPostSort[]).map((option) => (
+                <Link
+                  key={option}
+                  href={
+                    option === 'top'
+                      ? `/communities/${community.id}?sort=top`
+                      : `/communities/${community.id}`
+                  }
+                  // Keeps the reader where they are in the list.
+                  scroll={false}
+                  aria-current={sort === option ? 'true' : undefined}
+                  className={
+                    sort === option
+                      ? 'rounded-md bg-[#211b12] px-2.5 py-1.5 text-[#e9c980]'
+                      : 'rounded-md px-2.5 py-1.5 text-zinc-400 hover:text-white'
+                  }
+                >
+                  {SORT_LABELS[option]}
+                </Link>
+              ))}
+            </nav>
+            {role !== null && (
+              <Link
+                href="/posts/new"
+                className="rounded-lg border border-[#30343b] px-3 py-2 text-sm hover:bg-[#171b22]"
+              >
+                Create post
+              </Link>
+            )}
+          </div>
         </div>
 
         {!postsResult.ok ? (
