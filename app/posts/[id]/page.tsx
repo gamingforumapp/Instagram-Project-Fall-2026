@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { PostComments } from '@/components/comments/post-comments'
+import { PostOwnerActions } from '@/components/posts/post-owner-actions'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
 import { isUuid } from '@/lib/communities/ids'
@@ -96,9 +97,19 @@ export default async function PostPage({ params }: PostPageProps) {
           />
         )}
 
-        <p className="mt-6 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
-          {post.upvote_count} upvote{post.upvote_count === 1 ? '' : 's'}
-        </p>
+        <div className="mt-6 flex flex-wrap items-start justify-between gap-3 border-t border-[#23262b] pt-4 text-xs text-zinc-400">
+          <p>
+            {post.upvote_count} upvote{post.upvote_count === 1 ? '' : 's'}
+          </p>
+          {viewer && viewer.userId === post.author_id && (
+            <PostOwnerActions
+              postId={post.id}
+              afterDeleteHref={
+                post.community ? `/communities/${post.community.id}` : '/'
+              }
+            />
+          )}
+        </div>
       </article>
 
       {/* PostComments has its own "Comments" heading. */}

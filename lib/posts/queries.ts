@@ -6,6 +6,8 @@ import { createClient } from '@/lib/supabase/server'
 import { mediaUrl } from '@/lib/storage/media-url'
 
 export type PostDetail = Omit<FeedPost, 'commentCount'> & {
+  /** Null after the author deleted their account. */
+  author_id: string | null
   author: Pick<Tables<'profiles'>, 'username' | 'display_name'> | null
   community: Pick<Tables<'communities'>, 'id' | 'name'> | null
 }
@@ -28,7 +30,7 @@ export async function getPost(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, image_path, author:profiles!posts_author_id_fkey(username, display_name), community:communities!posts_community_id_fkey(id, name)'
+      'id, title, content, created_at, upvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name), community:communities!posts_community_id_fkey(id, name)'
     )
     .eq('id', id)
     .eq('is_nsfw', false)
