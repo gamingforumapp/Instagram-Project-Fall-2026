@@ -1,8 +1,8 @@
 # Post redesign
 
 **Status:** READY FOR PR
-**Issue:** none yet (suggest creating one before the PR)
-**Branch:** feature/post-redesign (built on feature/post-voting, which must merge first)
+**Issue:** none (no issue will be created for this story)
+**Branch:** feature/post-redesign, rebased onto main after voting (#53) merged
 
 ## Scope
 Problem: Posts look different on every page. The home feed and profiles use `PostCard`, the community page has its own `PostItem`, and the post page has its own layout. All of them are plain, and the vote arrows sit in the bottom row.
@@ -17,7 +17,7 @@ Done when:
 - Signed-out visitors see the same layout. Missing avatars fall back to initials.
 
 Out of scope:
-- The ⋯ menu and editing or deleting posts (#3, the next story).
+- The ⋯ menu. Editing and deleting posts came in #52 (see Notes).
 - Editing comments and the "edited" label (the story after that).
 - Share, comment votes, and the spoiler/NSFW blur (#10).
 - Relative times ("2h ago"). Dates stay in the fixed format, so the server and browser render the same text.
@@ -111,5 +111,23 @@ Not checked:
 - Clicking an arrow while signed out (the browser pane is signed in to a real account).
 - Compact view on a phone-width screen (checked at 1280px only).
 
+Rechecked on Dec 4, 2026, after rebasing onto main (with #52 edit/delete and #53 voting), in the browser pane against the shared Supabase database:
+
+- `npm run lint`, `npx tsc --noEmit`, `npm run build`: all pass.
+- Home, card and compact view at 1280px and 360px. At 360px, compact rows were 473px wide in a 320px column, so titles ran off the right edge. On narrow screens the feed grid had no column template, so its column grew to fit the longest one-line title. Fixed with `grid-cols-1` in `app/home-content.tsx`. Rows are now 320px and titles end in "…".
+- Community page, `/profile`, and `/profile/tester` use the same card as the home feed (community chip hidden on the community page, author hidden on profiles).
+- Post page: vote column on the left, byline above the title.
+- Edit and Delete from #52 are at the bottom of the redesigned post card. They show on the signed-in user's own post, not on someone else's post, and not when signed out. Edit opens `/posts/{id}/edit` with the title filled in. Delete shows "Delete this post and its comments? This can't be undone." with Cancel focused. Cancel was clicked; no post was deleted.
+- OP tag: the signed-in user commented on their own post, and the comment shows "OP". Comments by other people on someone else's post show no tag.
+- Hide/Show replies: "Hide 3 replies" folds the thread and "Show 3 replies" brings it back. The count includes a "[deleted]" reply that is still shown in the thread.
+- Signed out: home, a community, a profile, and a post render with vote arrows, no Edit/Delete, and no profile links. Clicking an arrow on the community page, the home feed (card and compact), and the post page shows "Sign in or create an account to vote." Post title and comment-count links work.
+- No console errors from the app, and no errors in the dev server log.
+
+Not checked:
+- Confirming a delete (the post would be gone for good).
+- Live vote counts updating across two browsers. That needs migration `20261203214244_add_posts_to_realtime.sql` (from #53) to have been run on Supabase.
+- A post whose image loads in the feed at 360px. The one image post that fails, "[TEST] 6 with image" (Nov 2), has no file in R2. That is old test data, not this branch. Its empty box still keeps the 16:9 shape.
+
 ## Notes
-- This branch is built on `feature/post-voting`. Its PR should go up after voting merges, or be based on that branch.
+- Edit and Delete (#52) now sit at the bottom of the redesigned post card on the post page, through `PostOwnerActions`. Their behavior is unchanged.
+- The first PR for this branch (#54) was stacked on `feature/vote-on-posts` and was merged into that branch after #53 had already merged, so the redesign never reached main. The PR into main replaces it.

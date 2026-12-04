@@ -246,7 +246,7 @@ export default function HomeContent({
           </div>
         </section>
 
-        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
           <section>
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold">
