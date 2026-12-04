@@ -534,7 +534,12 @@ export default function ProfileContent({
                   <ul className="space-y-3">
                     {communities.map((community) => (
                       <li key={community.id} className="flex items-center justify-between gap-3 text-sm">
-                        <span className="min-w-0 break-words">{community.name}</span>
+                        <Link
+                          href={`/communities/${community.id}`}
+                          className="min-w-0 break-words hover:text-[#e9c980] hover:underline"
+                        >
+                          {community.name}
+                        </Link>
                         {community.role !== 'member' && (
                           <span className="rounded bg-[#211b12] px-2 py-1 text-[10px] text-[#e9c980] capitalize">
                             {community.role}
