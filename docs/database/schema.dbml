@@ -16,7 +16,7 @@ Project Faction {
 
     How to read this file
     - Tables outside the "soon_features" group are needed by the open user stories (#1-#19).
-    - Tables inside "soon_features" are for features with no stories yet (clips, game reviews).
+    - Tables inside "soon_features" are for features with no stories yet (game reviews).
     - Columns whose note starts with SOON belong to find-players / game discovery. They are
       nullable, so they can be added now or in a later migration.
 
@@ -302,26 +302,33 @@ Table post_votes {
   Note: 'An AFTER INSERT/UPDATE/DELETE trigger keeps posts.upvote_count and downvote_count in sync.'
 }
 
-// ---------------------------------------------------------------
-// SOON: features with no user stories yet
-// ---------------------------------------------------------------
-
 Table clips {
   id uuid [pk, default: `gen_random_uuid()`]
-  post_id uuid [not null, unique, note: 'Each clip is shared through a post (comments, votes, feeds, search for free)']
+  post_id uuid [not null, unique, note: 'Each clip is shared through one post (comments, votes, feeds, search for free)']
   uploader_id uuid [note: 'NULL if the uploader deleted their account and kept their posts']
-  game_id uuid
-  storage_path text [not null, unique, note: 'clips bucket: {uploader_id}/{clip_id}.mp4']
-  thumbnail_path text
-  size_bytes bigint [not null, note: 'Display only; the bucket enforces the real size limit']
-  duration_seconds integer
+  game_id uuid [note: 'Not writable by users yet; the story that adds a game picker adds the grant']
+  storage_path text [not null, unique, note: 'Key in the Cloudflare R2 media bucket: {uploader_id}/{uuid}.mp4 or .webm. Public URL = NEXT_PUBLIC_MEDIA_BASE_URL + key.']
+  thumbnail_path text [note: 'Not writable by users yet']
+  size_bytes bigint [not null, note: 'check: size_bytes > 0 and <= 52428800 (50 MB), matching the upload limit']
+  duration_seconds integer [note: 'check: NULL or > 0']
   created_at timestamptz [not null, default: `now()`]
 
   indexes {
     (game_id, created_at)
     (uploader_id, created_at)
   }
+
+  Note: '''
+    A video shared through a post. The file is in R2, not Supabase Storage.
+    check: storage_path is {uuid}/{uuid}.(mp4|webm).
+    Users can select clips (anon too) and insert one for their own post. No user update or
+    delete: a clip is deleted with its post (on delete cascade).
+  '''
 }
+
+// ---------------------------------------------------------------
+// SOON: features with no user stories yet
+// ---------------------------------------------------------------
 
 Table game_reviews {
   id uuid [pk, default: `gen_random_uuid()`]
@@ -341,7 +348,6 @@ Table game_reviews {
 }
 
 TableGroup soon_features [color: #8a8a8a] {
-  clips
   game_reviews
 
   Note: '''
