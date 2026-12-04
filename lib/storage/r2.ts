@@ -73,3 +73,15 @@ export async function deleteObject(key: string): Promise<boolean> {
   })
   return response.ok
 }
+
+// The size in bytes of a stored file, or null when there is no such file.
+export async function getObjectSize(key: string): Promise<number | null> {
+  const { client, bucketUrl } = getConfig()
+  const response = await client.fetch(objectUrl(bucketUrl, key).toString(), {
+    method: 'HEAD',
+  })
+  if (!response.ok) return null
+
+  const size = Number(response.headers.get('content-length'))
+  return Number.isInteger(size) && size > 0 ? size : null
+}

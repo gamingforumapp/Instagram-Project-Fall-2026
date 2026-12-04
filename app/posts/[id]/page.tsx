@@ -91,6 +91,17 @@ export default async function PostPage({ params }: PostPageProps) {
               className="mt-5 max-w-full rounded-lg border border-[#292d34]"
             />
           )}
+          {post.clipUrl && (
+            // A user upload in the public R2 media bucket.
+            <video
+              src={post.clipUrl}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label={`Clip from the post: ${post.title}`}
+              className="mt-5 max-h-[70vh] w-full rounded-lg border border-[#292d34] bg-black"
+            />
+          )}
           {viewer && viewer.userId === post.author_id && (
             <div className="mt-5 border-t border-[#23262b] pt-3 text-xs text-zinc-400">
               <PostOwnerActions

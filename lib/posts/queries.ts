@@ -27,7 +27,7 @@ export async function getPost(
   const { data, error } = await supabase
     .from('posts')
     .select(
-      'id, title, content, created_at, upvote_count, downvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name, avatar_url), community:communities!posts_community_id_fkey(id, name)'
+      'id, title, content, created_at, upvote_count, downvote_count, image_path, author_id, author:profiles!posts_author_id_fkey(username, display_name, avatar_url), community:communities!posts_community_id_fkey(id, name), clip:clips!clips_post_id_fkey(storage_path)'
     )
     .eq('id', id)
     .eq('is_nsfw', false)
@@ -40,7 +40,7 @@ export async function getPost(
   }
   if (!data) return { status: 'not_found' }
 
-  const { image_path, ...post } = data
+  const { image_path, clip, ...post } = data
   return {
     status: 'ok',
     post: {
@@ -48,6 +48,7 @@ export async function getPost(
       imageUrl: image_path
         ? mediaUrl(image_path)
         : null,
+      clipUrl: clip ? mediaUrl(clip.storage_path) : null,
     },
   }
 }

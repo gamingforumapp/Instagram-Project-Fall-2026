@@ -64,6 +64,7 @@ export default async function EditPostPage({ params }: EditPostPageProps) {
         initialTitle={post.title}
         initialContent={post.content}
         imageUrl={post.imageUrl}
+        clipUrl={post.clipUrl}
       />
     </Shell>
   )

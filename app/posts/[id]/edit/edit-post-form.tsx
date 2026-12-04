@@ -11,6 +11,7 @@ type EditPostFormProps = {
   initialTitle: string
   initialContent: string
   imageUrl: string | null
+  clipUrl: string | null
 }
 
 export default function EditPostForm({
@@ -18,6 +19,7 @@ export default function EditPostForm({
   initialTitle,
   initialContent,
   imageUrl,
+  clipUrl,
 }: EditPostFormProps) {
   const router = useRouter()
 
@@ -114,6 +116,24 @@ export default function EditPostForm({
             />
             <p className="text-xs text-zinc-400">
               The image can&apos;t be changed here. To use a different one,
+              delete this post and post again.
+            </p>
+          </div>
+        )}
+
+        {clipUrl && (
+          <div className="space-y-2">
+            {/* A user upload in the public R2 media bucket. */}
+            <video
+              src={clipUrl}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label="The clip on this post"
+              className="max-h-80 rounded-lg border border-[#292d34] bg-black"
+            />
+            <p className="text-xs text-zinc-400">
+              The clip can&apos;t be changed here. To use a different one,
               delete this post and post again.
             </p>
           </div>

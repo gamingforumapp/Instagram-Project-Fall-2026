@@ -80,6 +80,8 @@ export default function PostCard({
               loading="lazy"
               className="h-full w-full object-cover"
             />
+          ) : post.clipUrl ? (
+            <span className="text-base">▶</span>
           ) : (
             <span className="text-lg">≡</span>
           )}
@@ -135,6 +137,20 @@ export default function PostCard({
               className="h-full w-full object-cover"
             />
           </Link>
+        )}
+        {post.clipUrl && (
+          <div className="mt-3 aspect-video overflow-hidden rounded-lg border border-[#292d34] bg-black">
+            {/* A user upload in the public R2 media bucket. Only the first
+                part loads until the reader presses play. */}
+            <video
+              src={post.clipUrl}
+              controls
+              playsInline
+              preload="metadata"
+              aria-label={`Clip from the post: ${post.title}`}
+              className="h-full w-full object-contain"
+            />
+          </div>
         )}
         <div className="mt-3 text-xs text-zinc-400">
           <Link href={`/posts/${post.id}#comments`} className="hover:text-white">
